@@ -67,7 +67,7 @@ def restore_configs():
                     print('Config patch sent to router {}\nResponse = {}\n'.format(router_id, patch_result))
 
                     # Catch failed status codes and log them
-                    if patch_result is not 202:
+                    if patch_result != 202:
                         print("Patch unsuccessful. Status code {}, Response: {}\n".format(patch_result, patch.text))
 
                 # catch index errors, probably from a failed GET

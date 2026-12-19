@@ -260,11 +260,11 @@ def main():
     parser = argparse.ArgumentParser(
         description='Unregister routers from NCM by reading router IDs from a CSV file',
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=\"\"\"Examples:
+        epilog="""Examples:
   python "Unregister Routers Batch.py" routers.csv
   python "Unregister Routers Batch.py" routers.csv --batch-size 50
   python "Unregister Routers Batch.py" routers.csv --batch-size 200 --delay 30
-        \"\"\"
+        """
     )
     
     parser.add_argument('csv_file', help='Path to CSV file containing router IDs')

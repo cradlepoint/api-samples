@@ -1,0 +1,7 @@
+# Web App Template — standalone dependencies
+# Only what this app imports. Install into a fresh virtual environment:
+#   python3 -m venv .venv && source .venv/bin/activate
+#   pip install -r requirements.txt
+#   python3 -u serve.py
+
+requests==2.34.2

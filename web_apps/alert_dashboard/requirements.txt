@@ -1,0 +1,14 @@
+# Alert Dashboard — standalone dependencies
+# Only what this app imports. Install into a fresh virtual environment:
+#   python3 -m venv .venv && source .venv/bin/activate
+#   pip install -r requirements.txt
+#   python3 -u serve.py
+
+ncm>=0.1.1
+urllib3==2.8.0
+fastapi==0.141.1
+# starlette is pinned explicitly: it arrives transitively via fastapi and an
+# unpinned rebuild can move it to an incompatible release.
+starlette==1.6.0
+uvicorn==0.52.3
+python-dotenv==1.2.2

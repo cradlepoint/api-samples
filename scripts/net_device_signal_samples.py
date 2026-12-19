@@ -8,10 +8,10 @@ to your database, send it to a log server)
 from pprint import pprint
 from datetime import datetime, timedelta
 from time import sleep
-from monitoring.utils.session import APISession
-from monitoring.utils.timeuuid_endpoint import (get_filtered)
-from monitoring.utils.credentials import get_credentials
-from monitoring.utils.logger import get_logger
+from utils.session import APISession
+from utils.timeuuid_endpoint import (get_filtered)
+from utils.credentials import get_credentials
+from utils.logger import get_logger
 
 
 POLL_INTERVAL = 3600  # 1 hour; adjust to your needs

@@ -20,9 +20,12 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install wheel twine build bump2version
+          pip install wheel twine build bump2version requests
           git config --global user.email "github_action@example.com"
           git config --global user.name "Github Action"
+      - name: Run ncm unit tests
+        run: |
+          cd ncm/tests && python -m unittest
       - name: Bump version
         run: |
           cd ncm && bump2version patch

@@ -6,12 +6,12 @@ but you can replace it with anything you want (e.g., code to send an email
 to your admin, write the alert to your database, send it to a log server)
 """
 
-from monitoring.utils.session import APISession
+from utils.session import APISession
 from pprint import pprint
 from datetime import datetime, timedelta
-from monitoring.utils.timeuuid_endpoint import (get_filtered, poll)
-from monitoring.utils.credentials import get_credentials
-from monitoring.utils.logger import get_logger
+from utils.timeuuid_endpoint import (get_filtered, poll)
+from utils.credentials import get_credentials
+from utils.logger import get_logger
 
 POLL_INTERVAL = 600  # 10 minutes; adjust to your needs
 POLL_START_TIME = datetime.utcnow() - timedelta(hours=1)

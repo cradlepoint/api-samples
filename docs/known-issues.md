@@ -2266,3 +2266,17 @@ without `skipRequest`.
 ### v2 `speed_test/` Has No List GET (discovered 2026-11-19)
 `GET /api/v2/speed_test/` is `405 "method not allowed"`. Only `POST` creates a test;
 read results with `GET /api/v2/speed_test/{id}/` (`Allow: GET, DELETE`).
+
+### ncm Parity Tests Skip in a Shallow CI Checkout (discovered 2026-12-19)
+`ncm/tests` parity tests compare against git history. `actions/checkout` fetches one
+commit by default, so those tests skip in CI and only the offline unit tests run.
+The publish workflow runs `python -m unittest` in `ncm/tests` before the version
+bump; set `fetch-depth: 0` on checkout if the parity tests must run there.
+
+### Scripts Imported `monitoring.utils.*`, Which Doesn't Exist (discovered 2026-12-19)
+Five scripts (`alerts.py`, `net_device_metrics.py`, `net_device_signal_samples.py`,
+`net_device_usage_samples.py`, `router_online_offline.py`) failed on import because
+they used `monitoring.utils.*`. The helpers live in `scripts/utils/`; use
+`from utils.session import APISession`. `python3 scripts/utils/smoke_check.py`
+(offline, no credentials) now catches this class of error. Some scripts create an
+empty `logs/` dir when run with `--help`; delete it.

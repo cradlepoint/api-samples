@@ -21,6 +21,17 @@ automatically by the reflexion system.
   case. Found while building `web_apps/bulk_config`, which looks routers up by
   either value, and verified live.
 
+## 2026-12-19 — Offline Smoke Check, Publish Gate, Per-App Requirements
+
+- Added `scripts/utils/smoke_check.py`: offline compile, import-lookup and `--help`
+  check for every script and web app entry point (38 targets). No credentials needed.
+- `known-issues.md`: logged the nonexistent `monitoring.utils` imports in 5 scripts
+  and that ncm parity tests skip in a shallow CI checkout.
+- `.github/workflows/ncm_pypi_package.yaml` runs the ncm unit tests before the
+  version bump and upload.
+- Every web app now has its own `requirements.txt` (15 of 15). `web_apps/README.md`
+  no longer lists `modem_upgrades` and `revert_device_firewall`, which have no folder.
+
 ## 2026-11-27 — SDK v2 Lists Cap at 500 Without `limit='all'`
 
 - Added known issue: v2 list methods default `limit` to 500 and stop paginating
