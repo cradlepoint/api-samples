@@ -9,9 +9,9 @@ from pprint import pprint
 from time import sleep
 from datetime import datetime, timedelta, timezone
 from dateutil import parser
-from monitoring.utils.session import APISession
-from monitoring.utils.credentials import get_credentials
-from monitoring.utils.logger import get_logger
+from utils.session import APISession
+from utils.credentials import get_credentials
+from utils.logger import get_logger
 
 POLL_INTERVAL = 600  # 10 minutes; adjust to your needs
 POLL_START_TIME = datetime.utcnow().replace(

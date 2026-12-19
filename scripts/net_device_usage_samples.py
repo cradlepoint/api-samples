@@ -8,10 +8,10 @@ console, but you can replace it with anything you want (e.g., write the info
 from pprint import pprint
 from datetime import datetime, timedelta
 from time import sleep
-from monitoring.utils.session import APISession
-from monitoring.utils.timeuuid_endpoint import (get_filtered)
-from monitoring.utils.credentials import get_credentials
-from monitoring.utils.logger import get_logger
+from utils.session import APISession
+from utils.timeuuid_endpoint import (get_filtered)
+from utils.credentials import get_credentials
+from utils.logger import get_logger
 
 POLL_INTERVAL = 3600  # 1 hour; adjust to your needs
 ID_BATCH_LIMIT = 100  # we are allowed to request samples for at most 100 IDs at a time
