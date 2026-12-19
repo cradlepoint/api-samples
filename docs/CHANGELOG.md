@@ -2,6 +2,24 @@
 
 This file tracks updates made to the documentation, especially those made
 automatically by the reflexion system.
+## 2026-12-16 — Bulk Push Apps: Retry by Router and a Features Handshake
+- `common-patterns.md` → "Bulk Push Apps: Retry by Router, and a Features Handshake":
+  retry by router identifier instead of row number, and have the page check a
+  `features` list from the server so a stale running server cannot silently ignore a
+  newer option. Found while fixing `web_apps/bulk_config`, where a Retry button kept
+  the previous run's count after a new CSV was loaded.
+## 2026-12-16 — Config Manager Lookup, PATCH 202, and SDK IndexError
+- `known-issues.md`: an unknown or invisible router ID makes
+  `GET /configuration_managers/?router.id=` return `200` with an empty `data` list, and
+  the SDK's `patch_configuration_managers` then raises a bare `IndexError` before sending
+  anything. Both verified live while building `web_apps/bulk_config`.
+- `api-configuration.md` → "What a PATCH returns": a config PATCH returns `202`, and the
+  new value is readable immediately, ahead of the router's next sync.
+## 2026-12-16 — `routers` Filters: Serial Case-Sensitive, MAC Not
+- `known-issues.md` → API Gotchas: `?serial_number=` only matches the stored
+  uppercase form and returns an empty list for lowercase; `?mac=` matches either
+  case. Found while building `web_apps/bulk_config`, which looks routers up by
+  either value, and verified live.
 
 ## 2026-11-27 — SDK v2 Lists Cap at 500 Without `limit='all'`
 

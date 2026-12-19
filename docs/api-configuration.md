@@ -92,6 +92,14 @@ secret, which NCM either rejects
 | Can remove items | Yes (via removals list) | Yes (via removals list) — see below |
 | Returns payload | Yes | No |
 
+### What a PATCH returns
+
+A successful `PATCH /configuration_managers/{id}/` returns **HTTP 202** (accepted), not
+200 (verified live). A GET straight afterwards already shows the new value in the
+device-level config, before the router has synced, so 202 means NCM stored the change,
+not that the router is running it. Patching a field back to its previous value,
+including an empty string `""`, restores it.
+
 ### Removing one setting (PATCH)
 
 ```json

@@ -3,7 +3,7 @@
 .vscode/settings.json
 
 # API credentials written by setup_env.py - never commit
-.env
+.env*
 
 # Per-app credential/state files written by web apps - never commit
 web_apps/*/config.json
@@ -18,13 +18,14 @@ web_apps/ncos_downloader/downloads/
 web_apps/modem_upgrades/jobs.json
 web_apps/modem_upgrades/reports/
 
-# revert_device_firewall: per-run logs (contain device config that was removed)
-web_apps/revert_device_firewall/logs/
-# lan_manager_profile_manager: per-run logs (contain previous profile values)
-web_apps/lan_manager_profile_manager/logs/
+# Per-run logs for every web app (can contain device config, previous profile
+# values, or pushed config)
+web_apps/*/logs/
 
 # Python caches
 __pycache__/
 *.pyc
 # Python build metadata
 *.egg-info/
+# ncm_snmp_agent/run_dev.sh: per-run secrets, logs and snmptrapd state
+.ncm_snmp_dev/

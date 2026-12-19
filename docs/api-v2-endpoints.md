@@ -70,13 +70,21 @@ Key fields:
 - `state` — online/offline/initialized
 - `group` — URL to group (expandable)
 - `account` — URL to account (expandable)
-- `firmware_version` — current firmware
-- `product` — URL to product (expandable)
+- `serial_number`, `ipv4_address`, `state_updated_at`, `device_type`, `reboot_required`,
+  `upgrade_pending`, `locality`
+- `full_product_name` — model name (for example `CBA850`); use this rather than `product`
+- `product` — URL to the product. **Not expandable**: `expand=product` returns nothing
+  through the SDK (see known-issues.md, "`/routers/` Expands Only `group`/`account`")
 - `config_status` — synched/suspended/pending
 - `description`, `asset_id`, `custom1`, `custom2` — user-defined fields
-- `actual_firmware` — firmware currently running
-- `target_firmware` — firmware targeted for upgrade
+- `actual_firmware` — URL to the firmware currently running (`/firmwares/{id}/`). Not
+  expandable; resolve the version with `/firmwares/?id__in=`
+- `target_firmware` — URL to the firmware targeted for upgrade
+- `last_known_location` — URL to a location record, or null
 - `resource_url` — self-referential URL
+
+There is no `firmware_version` field on `/routers/` records (live check, 2026-11-30).
+`id` is returned as a **string** (`"371193"`); webhook `router` values are integers.
 
 Filters: `account`, `group`, `id`, `id__in`, `mac`, `mac__in`, `name`, `name__in`, `state`, `state__in`
 
@@ -152,7 +160,14 @@ GET /api/v2/net_devices/
 GET /api/v2/net_devices/{id}/
 ```
 
-Key fields: `id`, `router`, `name`, `mode` (wan/lan/mdm), `carrier`, `type`, `is_connected`
+Key fields: `id`, `router`, `name`, `mode` (wan/lan), `type` (mdm, ethernet, wwan, sdwan, ...),
+`uid`, `port`, `connection_state`, `service_type`, `updated_at`, `carrier`, `is_connected`
+
+**Modems are `mode=wan` with `type=mdm`.** There is no `mdm` mode: `mode=mdm` returns
+nothing (verified 2026-11-30; `mode=wan` returned 7,622 records, `mode=lan` returned
+results). `name` is always `<type>-<uid>` (`mdm-2228b51a`, `ethernet-wan`,
+`wwan-admin:2_4G-1`), and `uid` is what webhook WAN alerts carry in `info.info.uid`.
+`router` is null for modems not attached to any router (see `known-issues.md`).
 
 Filters: `router`, `router__in`, `mode`, `mode__in`, `id`, `id__in`, `account`, `account__in`, `connection_state`, `connection_state__in`, `is_asset`, `ipv4_address`, `ipv4_address__in`
 
