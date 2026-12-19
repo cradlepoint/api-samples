@@ -106,6 +106,21 @@ Code that strips placeholders before a write must match the `"*"` value itself, 
 a list of field names. Never send a config you read back. See "PATCH Removals Delete
 a Device-Level Override".
 
+### `routers` Identifier Filters: `serial_number` Is Case-Sensitive, `mac` Is Not
+`GET /routers/?serial_number=` only matches the exact stored case, which is
+uppercase. A lowercased serial from a spreadsheet returns an empty list rather than
+an error. `GET /routers/?mac=` matches in either case and the stored value is
+uppercase with colons (`AA:BB:CC:DD:EE:FF`). Normalize the serial to uppercase
+before looking a router up; a missing match is an empty `data` list, so treat that
+as "no such router" and not as a failure.
+
+### Config Manager Lookup for an Unknown Router Returns 200 and an Empty List
+`GET /configuration_managers/?router.id=<id>` for a router that does not exist, or
+belongs to an account your keys cannot see, returns `200` with `"data": []`, not a
+404 (verified live). Check for the empty list before taking `data[0]` and report it
+as "no such router". Bulk tools should do this per row so one bad ID does not stop
+the run.
+
 ### Config Rollback After 15 Minutes
 If a device applies a config but can't reach NCM within 15 minutes, it rolls back
 and suspends sync. Check the "Configuration Rejected" alert for details.
@@ -147,6 +162,16 @@ Workaround: in v3-only scripts, do NOT use module-level delegation for v2 method
 Either instantiate `NcmClientv3` directly and use v3 equivalents (e.g.
 `get_asset_endpoints()` instead of `get_routers()`), or ensure all four v2 API
 keys are set in the environment.
+
+### SDK `patch_configuration_managers` Raises a Bare `IndexError` for an Unknown Router
+The method looks up the config manager with `GET /configuration_managers/?router.id=`
+and indexes `data[0]` without checking it. For a router ID that does not exist, or one
+outside your account, the lookup is an empty `200` (see the API gotcha above), so the
+call fails with `IndexError: list index out of range` and no request is sent
+(verified live with SDK 0.1.1). Catch it and report "no device found for router ID",
+or do the lookup yourself first. `web_apps/bulk_config` does its own lookup and
+PATCH on `client.session` for this reason, which also lets it handle retries and
+read the HTTP status.
 
 ### SDK `_return_handler` Error Behavior (discovered 2026-04-07, corrected 2026-08-13)
 **Correction:** this entry previously stated that `_return_handler` returns error

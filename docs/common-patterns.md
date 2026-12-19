@@ -1136,3 +1136,47 @@ const ca = document.querySelector('.content-area');
 Applies to any app that reveals panels below a persistent picker or table. Worked
 example: `web_apps/revert_device_firewall/index.html` (Routers picker above Scan
 results and Progress).
+
+## Bulk Push Apps: Retry by Router, and a Features Handshake
+
+Two small rules that keep a bulk "push to many routers" web app from sending the wrong
+thing. Worked example: `web_apps/bulk_config/`.
+
+**Retry by a stable key, never by row number.** A "Retry failed" button that sends row
+numbers breaks the moment the user inserts or deletes a row, or opens a different CSV:
+the numbers now point at other routers. Send the router identifiers instead, and let the
+server pick the matching rows from the data it is given. On the page, show the retry
+count as *failed routers that are still present in the data now loaded*, and hide the
+button when that is zero:
+
+```javascript
+function retryTargets() {
+    const failed = new Set(job.rows.filter(r => r.status === 'failed').map(r => r.ident));
+    return lastCheck.rows.filter(r => !r.error && failed.has(r.ident)).map(r => r.ident);
+}
+```
+
+Clear the cached validation (`lastCheck = null`) whenever the data is replaced
+programmatically, or the stale count shows until the next check returns.
+
+**Let the page ask what the server can do.** These apps serve `index.html` from disk on
+every request, but a running Python process keeps the code it started with. After an
+upgrade, a reloaded page can offer an option (a PUT "replace" mode, retry by router) that
+the old server silently ignores, so the user gets a different write than the one they
+chose. Return a capability list from the config route and have the page disable what is
+missing:
+
+```python
+FEATURES = ["replace", "retry_by_router"]     # bump when a new option is added
+
+@app.get("/api/config")
+async def get_config():
+    return {"status": "ok", "features": FEATURES}
+```
+
+An old server returns no `features` at all, which the page treats as "none", so every
+newer option stays off until the server is restarted.
+
+**Test on another port.** Apps here bind fixed ports and the user may already have one
+running. Read the port from an environment variable (`BULK_CONFIG_PORT`) so a test copy
+never collides with, or gets mistaken for, the user's server.
