@@ -1,0 +1,1264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bulk Config</title>
+    <link rel="icon" type="image/png" href="/static/logo.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #4f46e5;
+            --primary-dark: #3730a3;
+            --secondary-color: #6b7280;
+            --success-color: #059669;
+            --warning-color: #d97706;
+            --danger-color: #dc2626;
+            --info-color: #0284c7;
+            --light-bg: #f9fafb;
+            --light-surface: #ffffff;
+            --text-primary: #111827;
+            --text-secondary: #6b7280;
+            --text-light: #9ca3af;
+            --border-color: #d1d5db;
+            --editor-bg: #ffffff;
+            --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+            --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+            --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+            --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+            --radius-sm: 0.375rem;
+            --radius-md: 0.5rem;
+            --radius-lg: 0.75rem;
+            --radius-xl: 1rem;
+            --transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        [hidden] { display: none !important; }
+        body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%); min-height: 100vh; color: var(--text-primary); line-height: 1.6; }
+        .app-container { min-height: 100vh; display: flex; flex-direction: column; }
+        .app-header { background: var(--light-bg); border-bottom: 1px solid var(--border-color); box-shadow: var(--shadow-md); z-index: 100; }
+        .header-content { padding: 1rem 2rem; display: flex; align-items: center; justify-content: space-between; gap: 2rem; }
+        .logo-section { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+        .app-logo { height: 40px; width: auto; }
+        body.dark-mode .app-logo { content: url('/static/logo_dark.png'); }
+        #app-title { font-size: 1.5rem; font-weight: 700; margin: 0; background: linear-gradient(135deg, var(--primary-color), var(--info-color)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+        .header-actions { display: flex; align-items: center; gap: 0.75rem; }
+        .dark-mode-toggle { background: var(--light-surface); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 0.75rem; cursor: pointer; transition: var(--transition); color: var(--text-primary); box-shadow: var(--shadow-sm); display: flex; align-items: center; justify-content: center; font-family: inherit; }
+        .dark-mode-toggle:hover { background: var(--light-bg); transform: translateY(-1px); box-shadow: var(--shadow-md); }
+        .meta-text { font-size: 0.8125rem; color: var(--text-secondary); }
+
+        .app-main { flex: 1; display: flex; flex-direction: column; gap: 1rem; padding: 1.25rem 2rem 2rem; max-width: 1900px; margin: 0 auto; width: 100%; }
+
+        /* Left panel takes --split percent of the width; the handle sits between the panels. */
+        .workspace { display: grid; grid-template-columns: calc(var(--split, 50) * 1%) 14px minmax(0, 1fr); height: 48vh; min-height: 360px; }
+        .splitter { cursor: col-resize; display: flex; align-items: center; justify-content: center; touch-action: none; outline: none; }
+        .splitter::before { content: ''; width: 4px; height: 56px; border-radius: 9999px; background: var(--border-color); transition: var(--transition); }
+        .splitter:hover::before, .splitter:focus-visible::before, body.dragging .splitter::before { background: var(--primary-color); height: 96px; }
+        body.dragging { cursor: col-resize; user-select: none; }
+        body.dragging .editor { pointer-events: none; }
+        .panel { background: var(--light-surface); border: 1px solid var(--border-color); border-radius: var(--radius-xl); box-shadow: var(--shadow-lg); display: flex; flex-direction: column; overflow: hidden; min-width: 0; min-height: 0; }
+        .panel-header { padding: 0.65rem 1rem; border-bottom: 1px solid var(--border-color); background: var(--light-bg); display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+        .panel-header h2 { font-size: 1rem; font-weight: 600; }
+        .panel-tools { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+        .panel-sub { padding: 0.45rem 1rem; border-bottom: 1px solid var(--border-color); display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; font-size: 0.8125rem; color: var(--text-secondary); }
+        .panel-body { padding: 1rem 1.25rem; }
+
+        .editor { flex: 1; width: 100%; min-height: 0; resize: none; border: none; outline: none; padding: 0.75rem 1rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.8125rem; line-height: 1.5; background: var(--editor-bg); color: var(--text-primary); white-space: pre; overflow: auto; tab-size: 2; }
+        .editor:focus { box-shadow: inset 0 0 0 2px rgba(79, 70, 229, 0.25); }
+        .editor.drag { box-shadow: inset 0 0 0 3px var(--primary-color); }
+        .editor[readonly] { background: var(--light-bg); }
+
+        .grid-tools { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; padding: 0.4rem 1rem; border-bottom: 1px solid var(--border-color); }
+        .grid-wrap { flex: 1; min-height: 0; overflow: auto; background: var(--editor-bg); }
+        .grid-wrap.drag { box-shadow: inset 0 0 0 3px var(--primary-color); }
+        .grid { border-collapse: separate; border-spacing: 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.8125rem; }
+        .grid td { min-width: 100px; max-width: 280px; height: 1.9rem; padding: 0.2rem 0.55rem; border-right: 1px solid var(--border-color); border-bottom: 1px solid var(--border-color); background: var(--editor-bg); color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; outline: none; cursor: cell; }
+        .grid td:focus { outline: 2px solid var(--primary-color); outline-offset: -2px; background: rgba(79, 70, 229, 0.07); text-overflow: clip; }
+        .grid td.gutter { position: sticky; left: 0; z-index: 2; min-width: 46px; width: 46px; text-align: right; color: var(--text-secondary); background: var(--light-bg); font-size: 0.6875rem; cursor: pointer; user-select: none; }
+        .grid tr:first-child td { position: sticky; top: 0; z-index: 3; background: var(--light-bg); font-weight: 600; }
+        .grid tr:first-child td.gutter { z-index: 4; }
+        .grid tr.active-row td.gutter { background: rgba(79, 70, 229, 0.18); color: var(--primary-color); }
+        .grid tr.row-error td.gutter { background: rgba(220, 38, 38, 0.2); color: var(--danger-color); font-weight: 700; }
+        .grid tr.row-error td:not(.gutter) { background: rgba(220, 38, 38, 0.06); }
+        .chips { display: flex; gap: 0.35rem; flex-wrap: wrap; padding: 0.5rem 1rem; border-bottom: 1px solid var(--border-color); max-height: 5.5rem; overflow-y: auto; align-items: center; }
+        .chip { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.75rem; padding: 0.15rem 0.55rem; border-radius: 9999px; border: 1px solid var(--border-color); background: var(--light-bg); color: var(--text-primary); cursor: pointer; transition: var(--transition); }
+        .chip:hover { border-color: var(--primary-color); color: var(--primary-color); }
+        .chip.used { background: rgba(79, 70, 229, 0.1); border-color: var(--primary-color); }
+
+        .tpl-status { font-size: 0.8125rem; padding: 0.4rem 1rem; border-bottom: 1px solid var(--border-color); display: flex; gap: 0.5rem; align-items: baseline; }
+        .tpl-status.ok { color: var(--success-color); }
+        .tpl-status.bad { color: var(--danger-color); }
+        .tpl-status.idle { color: var(--text-secondary); }
+
+        .mode-toggle { display: inline-flex; border: 1px solid var(--border-color); border-radius: var(--radius-md); overflow: hidden; }
+        .mode-toggle button { padding: 0.3rem 0.8rem; border: none; background: var(--light-surface); color: var(--text-secondary); font-family: inherit; font-size: 0.8125rem; font-weight: 500; cursor: pointer; }
+        .mode-toggle button.active { background: var(--primary-color); color: #fff; }
+        .mode-toggle button:not(.active):hover { background: var(--light-bg); color: var(--text-primary); }
+
+        .select-input, .text-input { padding: 0.45rem 0.7rem; border: 1px solid var(--border-color); border-radius: var(--radius-md); font-size: 0.8125rem; font-family: inherit; background: var(--light-surface); color: var(--text-primary); transition: var(--transition); max-width: 100%; }
+        .select-input:focus, .text-input:focus { outline: none; border-color: var(--primary-color); box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1); }
+        .field-label { display: block; font-size: 0.6875rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-secondary); margin-bottom: 0.3rem; }
+
+        .btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.55rem 1.1rem; border: none; border-radius: var(--radius-md); font-size: 0.875rem; font-weight: 500; cursor: pointer; transition: var(--transition); box-shadow: var(--shadow-sm); font-family: inherit; }
+        .btn-primary { background: linear-gradient(135deg, var(--primary-color), var(--primary-dark)); color: #fff; }
+        .btn-primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: var(--shadow-lg); }
+        .btn-danger { background: linear-gradient(135deg, #ef4444, var(--danger-color)); color: #fff; }
+        .btn-secondary { background: var(--light-surface); color: var(--text-primary); border: 1px solid var(--border-color); }
+        .btn-secondary:hover:not(:disabled) { background: var(--light-bg); }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+        .btn-sm { padding: 0.3rem 0.7rem; font-size: 0.78125rem; }
+
+        .notice { border-left: 4px solid var(--info-color); background: rgba(2, 132, 199, 0.07); padding: 0.6rem 0.9rem; border-radius: var(--radius-md); font-size: 0.8125rem; color: var(--text-secondary); }
+        .notice strong { color: var(--text-primary); }
+        .notice code, .modal-help code { background: var(--light-bg); border: 1px solid var(--border-color); padding: 0.0625rem 0.3rem; border-radius: 3px; font-size: 0.78rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+        .run-controls { display: flex; flex-wrap: wrap; gap: 1rem 1.5rem; align-items: flex-end; }
+        .run-controls .group { display: flex; gap: 0.4rem; align-items: center; }
+        #idColumn { min-width: 11rem; }
+        .check { display: flex; gap: 0.4rem; align-items: center; font-size: 0.8125rem; cursor: pointer; }
+        .check input { width: 1rem; height: 1rem; }
+        .check.danger { color: var(--danger-color); font-weight: 600; }
+        .notice.danger { border-left-color: var(--danger-color); background: rgba(220, 38, 38, 0.07); }
+        .run-actions { margin-left: auto; display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+        .plan-summary { font-size: 0.8125rem; margin-top: 0.75rem; color: var(--text-secondary); }
+        .plan-summary .bad { color: var(--danger-color); font-weight: 600; }
+        .plan-summary .ok { color: var(--success-color); font-weight: 600; }
+
+        .stats-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.75rem; margin-top: 0.9rem; }
+        .stat-card { background: var(--light-surface); border: 2px solid var(--border-color); border-radius: var(--radius-lg); padding: 0.45rem 0.9rem; box-shadow: var(--shadow-sm); cursor: pointer; transition: var(--transition); text-align: left; font-family: inherit; color: inherit; }
+        .stat-card.active { border-color: var(--primary-color); box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15); }
+        .stat-card .stat-label { font-size: 0.6875rem; color: var(--text-secondary); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+        .stat-card .stat-value { font-size: 1.3rem; font-weight: 700; line-height: 1.2; }
+        .stat-value.ok { color: var(--success-color); }
+        .stat-value.bad { color: var(--danger-color); }
+        .stat-value.warn { color: var(--warning-color); }
+        .progress-track { height: 10px; background: var(--border-color); border-radius: 9999px; overflow: hidden; margin-top: 0.9rem; }
+        .progress-fill { height: 100%; width: 0; background: linear-gradient(90deg, var(--primary-color), var(--info-color)); border-radius: 9999px; transition: width 0.3s ease; }
+        .progress-fill.done { background: linear-gradient(90deg, var(--success-color), #10b981); }
+        .progress-fill.failed { background: linear-gradient(90deg, var(--danger-color), #f87171); }
+        .progress-meta { display: flex; justify-content: space-between; font-size: 0.8125rem; color: var(--text-secondary); margin-top: 0.4rem; }
+
+        .results-wrap { max-height: 360px; overflow: auto; }
+        .pick-table { width: 100%; border-collapse: collapse; }
+        .pick-table th, .pick-table td { padding: 0.4rem 0.85rem; text-align: left; border-bottom: 1px solid var(--border-color); font-size: 0.8125rem; vertical-align: top; }
+        .pick-table th { background: var(--light-bg); font-weight: 600; position: sticky; top: 0; z-index: 10; color: var(--text-secondary); text-transform: uppercase; font-size: 0.6875rem; letter-spacing: 0.05em; cursor: pointer; user-select: none; white-space: nowrap; }
+        .pick-table th .sort-arrow { margin-left: 4px; opacity: 0.4; }
+        .pick-table th.sorted .sort-arrow { opacity: 1; }
+        .pick-table tbody tr:hover { background: var(--light-bg); }
+        .cell-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.75rem; }
+        .msg { word-break: break-word; }
+        .badge { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.1rem 0.5rem; border-radius: 9999px; font-size: 0.6875rem; font-weight: 600; white-space: nowrap; }
+        .badge.success { background: rgba(5, 150, 105, 0.12); color: var(--success-color); }
+        .badge.failed, .badge.error { background: rgba(220, 38, 38, 0.12); color: var(--danger-color); }
+        .badge.skipped, .badge.canceled { background: rgba(217, 119, 6, 0.15); color: var(--warning-color); }
+        .badge.running { background: rgba(2, 132, 199, 0.14); color: var(--info-color); }
+        .badge.pending, .badge.ready { background: rgba(107, 114, 128, 0.12); color: var(--secondary-color); }
+        .empty-state { padding: 2rem; text-align: center; color: var(--text-secondary); font-size: 0.875rem; }
+
+        .log-box { background: #0b1220; color: #d1d5db; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.75rem; line-height: 1.5; padding: 0.75rem 1rem; height: 360px; overflow: auto; white-space: pre-wrap; word-break: break-word; }
+
+        .notification { position: fixed; bottom: 2rem; right: 2rem; padding: 1rem 1.5rem; background: var(--light-surface); border: 1px solid var(--border-color); border-radius: var(--radius-md); box-shadow: var(--shadow-xl); display: none; z-index: 2000; max-width: 460px; font-size: 0.875rem; }
+        .notification.show { display: block; }
+        .notification.success { border-left: 4px solid var(--success-color); }
+        .notification.error { border-left: 4px solid var(--danger-color); }
+        .notification.info { border-left: 4px solid var(--info-color); }
+
+        .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); backdrop-filter: blur(4px); z-index: 1000; align-items: center; justify-content: center; }
+        .modal.show { display: flex; }
+        .modal-card { background: var(--light-surface); border-radius: var(--radius-xl); box-shadow: var(--shadow-xl); width: 90%; max-width: 580px; max-height: 88vh; display: flex; flex-direction: column; overflow: hidden; }
+        .modal-card.wide { max-width: 800px; }
+        .modal-head { display: flex; justify-content: space-between; align-items: center; padding: 1rem 1.5rem; border-bottom: 1px solid var(--border-color); background: var(--light-bg); }
+        .modal-head h2 { font-size: 1.0625rem; font-weight: 600; }
+        .modal-body { padding: 1.5rem; overflow-y: auto; flex: 1; }
+        .modal-close { background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--text-secondary); width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: var(--radius-sm); }
+        .cred-grid { display: flex; flex-direction: column; gap: 0.9rem; }
+        .cred-grid label { display: block; font-size: 0.8125rem; font-weight: 500; margin-bottom: 0.25rem; }
+        .cred-grid input { width: 100%; padding: 0.5rem 0.75rem; border: 1px solid var(--border-color); border-radius: var(--radius-md); font-size: 0.875rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--light-surface); color: var(--text-primary); }
+        .eye-wrap { position: relative; }
+        .eye-wrap input { padding-right: 2.5rem; }
+        .eye-toggle { position: absolute; right: 0.5rem; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; color: var(--text-secondary); padding: 0.25rem; }
+        .modal-help h3 { font-size: 0.9375rem; font-weight: 600; margin: 1.25rem 0 0.5rem; }
+        .modal-help h3:first-child { margin-top: 0; }
+        .modal-help p, .modal-help li { font-size: 0.875rem; color: var(--text-secondary); margin-bottom: 0.5rem; }
+        .modal-help ul, .modal-help ol { padding-left: 1.25rem; }
+        .modal-help table { border-collapse: collapse; margin: 0.5rem 0; font-size: 0.8125rem; }
+        .modal-help td, .modal-help th { border: 1px solid var(--border-color); padding: 0.3rem 0.6rem; text-align: left; color: var(--text-secondary); }
+
+        body.dark-mode { --editor-bg: #111827; background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); color: #f9fafb; }
+        body.dark-mode .app-header, body.dark-mode .panel, body.dark-mode .stat-card, body.dark-mode .modal-card { background: #1e293b; border-color: #4b5563; color: #f9fafb; }
+        body.dark-mode .panel-header, body.dark-mode .modal-head { background: #273449; border-color: #4b5563; color: #f9fafb; }
+        body.dark-mode .panel-sub, body.dark-mode .chips, body.dark-mode .tpl-status { border-color: #4b5563; }
+        body.dark-mode .editor { color: #f9fafb; }
+        body.dark-mode .editor[readonly] { background: #1a2332; }
+        body.dark-mode .grid-tools { border-color: #4b5563; }
+        body.dark-mode .grid td { border-color: #4b5563; color: #f9fafb; }
+        body.dark-mode .grid td.gutter, body.dark-mode .grid tr:first-child td { background: #273449; }
+        body.dark-mode .grid td.gutter { color: #9ca3af; }
+        body.dark-mode .grid tr.active-row td.gutter { background: rgba(79, 70, 229, 0.35); color: #fff; }
+        body.dark-mode .grid tr.row-error td.gutter { background: rgba(220, 38, 38, 0.35); color: #fecaca; }
+        body.dark-mode .grid tr.row-error td:not(.gutter) { background: rgba(220, 38, 38, 0.12); }
+        body.dark-mode .chip { background: #374151; border-color: #4b5563; color: #f9fafb; }
+        body.dark-mode .chip.used { background: rgba(79, 70, 229, 0.3); border-color: var(--primary-color); }
+        body.dark-mode #app-title { -webkit-text-fill-color: #f9fafb; color: #f9fafb; }
+        body.dark-mode .pick-table th { background: #374151; color: #d1d5db; border-color: #4b5563; }
+        body.dark-mode .pick-table td { border-color: #4b5563; color: #f9fafb; }
+        body.dark-mode .pick-table tbody tr:hover { background: #374151; }
+        body.dark-mode .select-input, body.dark-mode .text-input, body.dark-mode .cred-grid input { background: #374151; border-color: #4b5563; color: #f9fafb; }
+        body.dark-mode .btn-secondary, body.dark-mode .dark-mode-toggle { background: #374151; border-color: #4b5563; color: #f9fafb; }
+        body.dark-mode .mode-toggle { border-color: #4b5563; }
+        body.dark-mode .mode-toggle button { background: #374151; color: #9ca3af; }
+        body.dark-mode .mode-toggle button.active { background: var(--primary-color); color: #fff; }
+        body.dark-mode .notification { background: #1e293b; border-color: #4b5563; color: #f9fafb; }
+        body.dark-mode .progress-track { background: #4b5563; }
+        body.dark-mode .stat-card .stat-value { color: #f9fafb; }
+        body.dark-mode .stat-value.ok { color: #34d399; }
+        body.dark-mode .stat-value.bad { color: #f87171; }
+        body.dark-mode .stat-value.warn { color: #fbbf24; }
+        body.dark-mode .stat-card .stat-label, body.dark-mode .meta-text, body.dark-mode .notice, body.dark-mode .panel-sub, body.dark-mode .progress-meta, body.dark-mode .plan-summary, body.dark-mode .field-label, body.dark-mode .modal-help p, body.dark-mode .modal-help li, body.dark-mode .modal-help td, body.dark-mode .modal-help th, body.dark-mode .tpl-status.idle { color: #9ca3af; }
+        body.dark-mode .notice strong, body.dark-mode .modal-help h3 { color: #f9fafb; }
+        body.dark-mode .notice code, body.dark-mode .modal-help code { background: #374151; border-color: #4b5563; color: #d1d5db; }
+        body.dark-mode .tpl-status.ok { color: #34d399; }
+        body.dark-mode .tpl-status.bad { color: #f87171; }
+        body.dark-mode .plan-summary .ok { color: #34d399; }
+        body.dark-mode .plan-summary .bad { color: #f87171; }
+        body.dark-mode .modal-help td, body.dark-mode .modal-help th { border-color: #4b5563; }
+
+        @media (max-width: 1024px) { .workspace { grid-template-columns: 1fr; height: auto; gap: 1rem; } .splitter { display: none; } .workspace .panel { height: 380px; } .stats-row { grid-template-columns: repeat(3, 1fr); } .run-actions { margin-left: 0; } }
+        @media (max-width: 768px) { .header-content { padding: 1rem; } #app-title { font-size: 1.125rem; } .app-main { padding: 1rem; } .stats-row { grid-template-columns: repeat(2, 1fr); } }
+    </style>
+</head>
+<body>
+<div class="app-container">
+    <header class="app-header">
+        <div class="header-content">
+            <div class="logo-section">
+                <img src="/static/logo.png" alt="Logo" class="app-logo">
+                <h1 id="app-title">Bulk Config</h1>
+                <span class="meta-text">Push a per-router config from a CSV and a JSON template</span>
+            </div>
+            <div class="header-actions">
+                <button class="dark-mode-toggle" id="helpBtn" aria-label="User guide" title="User guide" style="font-size:1.125rem;font-weight:700;width:46px;">?</button>
+                <button class="dark-mode-toggle" id="settingsBtn" aria-label="API settings" title="API settings">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                </button>
+                <button class="dark-mode-toggle" id="darkModeToggle" aria-label="Toggle dark mode" title="Toggle dark mode">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="app-main">
+        <section class="workspace">
+            <div class="panel">
+                <div class="panel-header">
+                    <h2>Routers (CSV)</h2>
+                    <div class="panel-tools">
+                        <div class="mode-toggle" role="tablist" aria-label="CSV view">
+                            <button type="button" id="csvViewTable" class="active" role="tab" aria-selected="true">Table</button>
+                            <button type="button" id="csvViewText" role="tab" aria-selected="false">Text</button>
+                        </div>
+                        <button class="btn btn-secondary btn-sm" id="openCsvBtn">Open CSV…</button>
+                        <button class="btn btn-secondary btn-sm" id="exampleBtn">Load example</button>
+                        <button class="btn btn-secondary btn-sm" id="clearBtn">Clear</button>
+                        <input type="file" id="csvFile" accept=".csv,text/csv,text/plain" hidden>
+                    </div>
+                </div>
+                <div class="panel-sub" id="csvInfo">Open a CSV file, paste from Excel, or drop a file here. The first row holds the column names.</div>
+                <div class="chips" id="chips" aria-label="CSV columns. Click one to insert it into the template." hidden></div>
+                <div class="grid-tools" id="gridTools">
+                    <button class="btn btn-secondary btn-sm" id="gUndo" disabled title="Undo the last row, column or paste change">Undo</button>
+                    <button class="btn btn-secondary btn-sm" id="gAddRow" title="Insert a row below the selected cell">+ Row</button>
+                    <button class="btn btn-secondary btn-sm" id="gAddCol" title="Insert a column right of the selected cell">+ Column</button>
+                    <button class="btn btn-secondary btn-sm" id="gDelRow" title="Delete the selected cell's row">Delete row</button>
+                    <button class="btn btn-secondary btn-sm" id="gDelCol" title="Delete the selected cell's column">Delete column</button>
+                    <span class="meta-text" id="gridNote">Paste a block from Excel or Sheets into any cell. Enter, Tab and arrow keys move.</span>
+                </div>
+                <div class="grid-wrap" id="gridWrap"><table class="grid" id="grid" aria-label="CSV table editor"><tbody></tbody></table></div>
+                <textarea class="editor" id="csvEditor" spellcheck="false" wrap="off" aria-label="CSV text editor" hidden placeholder="id,name,lan_ip,wifi_password&#10;1234567,Store-101,192.168.101.1,Secret-101"></textarea>
+            </div>
+
+            <div class="splitter" id="splitter" role="separator" aria-orientation="vertical" aria-label="Resize the CSV and JSON editors" aria-valuemin="15" aria-valuemax="85" aria-valuenow="50" tabindex="0" title="Drag to resize. Double-click to reset."></div>
+
+            <div class="panel">
+                <div class="panel-header">
+                    <h2>Config (JSON)</h2>
+                    <div class="panel-tools">
+                        <select class="select-input" id="previewRow" aria-label="Row to preview" hidden></select>
+                        <div class="mode-toggle" role="tablist">
+                            <button type="button" id="tabTemplate" class="active" role="tab" aria-selected="true">Template</button>
+                            <button type="button" id="tabPreview" role="tab" aria-selected="false">Preview</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="tpl-status idle" id="tplStatus">Paste the JSON from NCM, then swap values for <code>{{column}}</code> placeholders.</div>
+                <textarea class="editor" id="tplEditor" spellcheck="false" wrap="off" aria-label="JSON config template" placeholder='NCM: device &rarr; Edit Config &rarr; make your changes &rarr; "View Pending Changes" &rarr; copy the JSON and paste it here.&#10;&#10;[&#10;  {&#10;    "system": { "system_id": "{{name}}" }&#10;  },&#10;  []&#10;]'></textarea>
+                <textarea class="editor" id="previewBox" spellcheck="false" wrap="off" readonly hidden aria-label="Rendered config for the selected row"></textarea>
+            </div>
+        </section>
+
+        <section class="panel">
+            <div class="panel-body">
+                <div class="run-controls">
+                    <div>
+                        <label class="field-label" for="idType">Match routers by</label>
+                        <div class="group">
+                            <select class="select-input" id="idType">
+                                <option value="id">Router ID</option>
+                                <option value="mac">MAC address</option>
+                                <option value="serial_number">Serial number</option>
+                            </select>
+                            <select class="select-input" id="idColumn" aria-label="CSV column holding the router identifier"><option value="">— choose column —</option></select>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="field-label" for="emptyMode">Empty CSV cell</label>
+                        <select class="select-input" id="emptyMode">
+                            <option value="error">Skip that router (error)</option>
+                            <option value="empty">Send an empty value</option>
+                            <option value="omit">Leave that setting out</option>
+                        </select>
+                    </div>
+                    <label class="check" title="Sets the router's NCM Custom 1 and Custom 2 fields from CSV columns named custom1 and custom2"><input type="checkbox" id="setCustom"> Also set custom1 / custom2</label>
+                    <label class="check danger" title="Off by default. Uses PUT to overwrite each router's whole device-level config with this template."><input type="checkbox" id="replaceMode"> Replace entire config (PUT)</label>
+                    <div class="run-actions">
+                        <a class="btn btn-secondary" id="logLink" href="#" download hidden>Download log</a>
+                        <button class="btn btn-secondary" id="retryBtn" hidden>Retry failed</button>
+                        <button class="btn btn-danger" id="cancelBtn" hidden>Cancel</button>
+                        <button class="btn btn-primary" id="pushBtn" disabled>Push to NCM</button>
+                    </div>
+                </div>
+                <div class="notice danger" id="replaceNote" style="margin-top:0.75rem;" hidden><strong>Replace mode.</strong> Each router's whole device-level config is overwritten with this template using PUT. Settings the template does not list are reset to the group or default value, <strong>including any password or key you did not include</strong>. Values must be complete. Leave this off to change only the listed settings.</div>
+                <div class="plan-summary" id="planSummary">Load a CSV and a JSON template to check them.</div>
+
+                <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+                <div class="progress-meta"><span id="progressText">Not started</span><span id="progressRight"></span></div>
+                <div class="stats-row" id="stats">
+                    <button type="button" class="stat-card active" data-filter="all"><div class="stat-label">Rows</div><div class="stat-value" id="stTotal">0</div></button>
+                    <button type="button" class="stat-card" data-filter="success"><div class="stat-label">Succeeded</div><div class="stat-value ok" id="stOk">0</div></button>
+                    <button type="button" class="stat-card" data-filter="failed"><div class="stat-label">Failed</div><div class="stat-value bad" id="stFail">0</div></button>
+                    <button type="button" class="stat-card" data-filter="skipped"><div class="stat-label">Skipped</div><div class="stat-value warn" id="stSkip">0</div></button>
+                    <button type="button" class="stat-card" data-filter="remaining"><div class="stat-label">Remaining</div><div class="stat-value" id="stRem">0</div></button>
+                </div>
+            </div>
+        </section>
+
+        <section class="panel">
+            <div class="panel-header">
+                <div class="mode-toggle" role="tablist">
+                    <button type="button" id="tabRouters" class="active" role="tab" aria-selected="true">Routers</button>
+                    <button type="button" id="tabLog" role="tab" aria-selected="false">Log</button>
+                </div>
+                <div class="panel-tools" id="viewTools">
+                    <div class="mode-toggle" role="tablist" id="viewToggle" hidden>
+                        <button type="button" id="viewCheck" class="active">Pre-flight check</button>
+                        <button type="button" id="viewRun">Last run</button>
+                    </div>
+                </div>
+            </div>
+            <div id="routersPane" class="results-wrap"></div>
+            <pre class="log-box" id="logBox" hidden aria-label="Run log" aria-live="off"></pre>
+        </section>
+    </main>
+</div>
+
+<div class="notification" id="notification" role="status" aria-live="polite"></div>
+
+<div class="modal" id="helpModal">
+    <div class="modal-card wide">
+        <div class="modal-head"><h2>User guide</h2><button class="modal-close" id="closeHelpBtn" aria-label="Close">×</button></div>
+        <div class="modal-body modal-help">
+            <h3>1. Routers (left)</h3>
+            <p>One row per router. The header row names the columns. You need a column that identifies the router (router ID, MAC address or serial number) and one column for each value that differs between routers: hostname, LAN IP, passwords and so on.</p>
+            <p><strong>Table</strong> view works like a spreadsheet: click a cell and type, move with Enter, Tab and the arrow keys, and paste a block copied from Excel or Sheets into any cell. Use the buttons above the grid to add or delete rows and columns, and <strong>Undo</strong> to take back the last one. Rows with a problem turn red; hover the row number for the reason. <strong>Text</strong> view shows the raw CSV. You can also open a file or drop one onto the editor. Drag the divider between the editors to resize them.</p>
+            <h3>2. Config (right)</h3>
+            <p>In NCM, open a device, choose <strong>Edit Config</strong>, make the changes you want, click <strong>View Pending Changes</strong>, copy the JSON and paste it into the right editor. Then replace the values that change per router with placeholders. Click a column chip above the CSV to insert one.</p>
+            <table>
+                <tr><th>Write</th><th>Result</th></tr>
+                <tr><td><code>"system_id": "{{name}}"</code></td><td>The text from the <code>name</code> column</td></tr>
+                <tr><td><code>"ssid": "Site-{{store}}-guest"</code></td><td>Placeholder inside longer text</td></tr>
+                <tr><td><code>"vrid": {{vrid}}</code></td><td>No quotes: whole numbers, decimals, true/false and null become real JSON values</td></tr>
+                <tr><td><code>"vrid": "{{vrid|int}}"</code></td><td>Explicit type. Filters: <code>str</code> <code>int</code> <code>float</code> <code>bool</code> <code>json</code> <code>auto</code></td></tr>
+            </table>
+            <p>Column names are matched ignoring case. Switch the right editor to <strong>Preview</strong> to see the exact JSON that will be sent for any row.</p>
+            <h3>3. Push</h3>
+            <ul>
+                <li>Pick how routers are identified and which column holds it.</li>
+                <li>Rows with a problem (bad identifier, empty cell, duplicate router) are listed in the pre-flight check and are skipped. Everything else is pushed.</li>
+                <li>Eight routers are configured at a time. Progress, results and a log are shown live. Every run writes <code>logs/bulk_config_&lt;date&gt;_&lt;time&gt;.log</code> beside the app, with passwords redacted.</li>
+                <li><strong>Retry failed</strong> re-sends only the routers that failed, and only those that are still in the CSV you have loaded. It disappears when the CSV no longer contains any of them.</li>
+            </ul>
+            <h3>What gets sent</h3>
+            <p>Each router gets a <strong>PATCH</strong> to its device configuration containing only the settings in your template. Other settings, including every password you did not list, are left alone. Values read back from NCM as <code>*</code> are never sent. A successful push means NCM accepted the change. The router applies it at its next sync.</p>
+            <h3>Replace entire config (PUT)</h3>
+            <p>Tick <strong>Replace entire config (PUT)</strong> to overwrite each router's whole device-level config with the template instead of changing only the listed settings. Anything the template leaves out is reset to the group or default value, <strong>including passwords and keys you did not include</strong>. The option is off every time the page loads, the Push button turns red, and you must type <code>REPLACE</code> to confirm. To build a complete template, copy it from a router whose Edit Config screen shows everything you want to keep. Use this only when you mean to wipe the existing device config.</p>
+            <p class="meta-text">Nothing is saved when you close the page. Passwords in the CSV and template stay in your browser and in this local server.</p>
+        </div>
+    </div>
+</div>
+
+<div class="modal" id="settingsModal">
+    <div class="modal-card">
+        <div class="modal-head"><h2>Settings</h2><button class="modal-close" id="closeSettingsBtn" aria-label="Close">×</button></div>
+        <div class="modal-body">
+            <div style="display:flex;gap:0.5rem;align-items:center;margin-bottom:1.25rem;">
+                <select id="credProfileSelect" class="select-input" style="flex:1;" aria-label="Saved credential profiles"><option value="">— Select saved profile —</option></select>
+                <button class="btn btn-secondary btn-sm" id="loadCredBtn">Load</button>
+                <button class="btn btn-secondary btn-sm" id="deleteCredBtn" style="color:var(--danger-color);">Delete</button>
+            </div>
+            <div class="cred-grid">
+                <div><label for="c_X_CP_API_ID">X_CP_API_ID</label><input type="text" id="c_X_CP_API_ID" autocomplete="off" spellcheck="false"></div>
+                <div><label for="c_X_CP_API_KEY">X_CP_API_KEY</label><div class="eye-wrap"><input type="password" id="c_X_CP_API_KEY" autocomplete="off" spellcheck="false"><button type="button" class="eye-toggle" data-target="c_X_CP_API_KEY" aria-label="Toggle visibility">👁</button></div></div>
+                <div><label for="c_X_ECM_API_ID">X_ECM_API_ID</label><input type="text" id="c_X_ECM_API_ID" autocomplete="off" spellcheck="false"></div>
+                <div><label for="c_X_ECM_API_KEY">X_ECM_API_KEY</label><div class="eye-wrap"><input type="password" id="c_X_ECM_API_KEY" autocomplete="off" spellcheck="false"><button type="button" class="eye-toggle" data-target="c_X_ECM_API_KEY" aria-label="Toggle visibility">👁</button></div></div>
+            </div>
+            <div style="display:flex;gap:0.5rem;margin-top:1.5rem;flex-wrap:wrap;align-items:center;">
+                <button class="btn btn-primary" id="applyCredsBtn">Apply</button>
+                <input type="text" id="profileName" class="text-input" placeholder="Profile name" aria-label="Profile name" style="width:11rem;" autocomplete="off">
+                <button class="btn btn-secondary" id="saveCredBtn">Save profile</button>
+            </div>
+            <div class="notice" style="margin-top:1.25rem;">Keys are stored in plaintext in <code>profiles.json</code> beside this app, and this server has no authentication. Keep it on localhost.</div>
+        </div>
+    </div>
+</div>
+
+<div class="modal" id="confirmModal">
+    <div class="modal-card">
+        <div class="modal-head"><h2 id="confirmTitle">Confirm</h2><button class="modal-close" id="confirmCloseBtn" aria-label="Close">×</button></div>
+        <div class="modal-body">
+            <div id="confirmBody" style="font-size:0.9375rem;line-height:1.6;"></div>
+            <div style="display:flex;justify-content:flex-end;gap:0.6rem;margin-top:1.5rem;">
+                <button class="btn btn-secondary" id="confirmCancelBtn">Cancel</button>
+                <button class="btn btn-primary" id="confirmOkBtn">Confirm</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    'use strict';
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const MAX_TABLE_ROWS = 3000;
+    const CSV_INFO_DEFAULT = $('csvInfo').textContent;   // wording lives in the HTML, so the first paint and later checks match
+    const PREVIEW_EMPTY = '// Nothing to preview yet. Add routers to the CSV and a config to the template.';
+
+    const EXAMPLE_CSV = [
+        'id,name,lan_ip,lan_netmask,ssid,wifi_password,custom1',
+        '1,Store-101,192.168.101.1,255.255.255.0,Store101-Guest,ChangeMe-101!,Region-A',
+        '2,Store-102,192.168.102.1,255.255.255.0,Store102-Guest,ChangeMe-102!,Region-A',
+        ''
+    ].join('\n');
+    const EXAMPLE_TEMPLATE = JSON.stringify([{
+        system: { system_id: '{{name}}' },
+        lan: { '00000000-0d93-319d-8220-4a1fb0372b51': {
+            _id_: '00000000-0d93-319d-8220-4a1fb0372b51',
+            ip_address: '{{lan_ip}}', netmask: '{{lan_netmask}}' } },
+        wlan: { radio: { '0': { bss: { '0': { ssid: '{{ssid}}', wpapsk: '{{wifi_password}}' } } } } }
+    }, []], null, 2) + '\n';
+
+    let serverRetryOk = true;    // false when the running server predates retry-by-router
+    let lastCheck = null;        // latest /api/validate response
+    let job = null;              // latest /api/jobs/status response
+    let view = 'check';          // 'check' | 'run'
+    let filter = 'all';
+    let sort = { key: 'n', dir: 1 };
+    let pollTimer = null, logNext = 0, tableSig = '', checkSeq = 0, checkTimer = null;
+
+    // ---------------------------------------------------------- notifications
+    let noteTimer = null;
+    function notify(msg, kind) {
+        const n = $('notification');
+        n.className = 'notification show ' + (kind || 'info');
+        n.textContent = msg;
+        clearTimeout(noteTimer);
+        noteTimer = setTimeout(() => n.classList.remove('show'), 5000);
+    }
+    async function api(path, opts) {
+        const resp = await fetch(path, opts);
+        let data = {};
+        try { data = await resp.json(); } catch (e) { /* non-JSON error body */ }
+        if (!resp.ok) throw new Error(data.message || data.error || ('HTTP ' + resp.status));
+        return data;
+    }
+    const post = (path, body) => api(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+
+    // ---------------------------------------------------------- dark / modals
+    $('darkModeToggle').addEventListener('click', () => {
+        document.body.classList.toggle('dark-mode');
+        localStorage.setItem('bulkCfgDarkMode', document.body.classList.contains('dark-mode'));
+    });
+    if (localStorage.getItem('bulkCfgDarkMode') === 'true') document.body.classList.add('dark-mode');
+
+    function wireModal(modalId, openId, closeId) {
+        const modal = $(modalId);
+        if (openId) $(openId).addEventListener('click', () => modal.classList.add('show'));
+        $(closeId).addEventListener('click', () => modal.classList.remove('show'));
+        modal.addEventListener('click', (e) => { if (e.target === modal) modal.classList.remove('show'); });
+        return modal;
+    }
+    const helpModal = wireModal('helpModal', 'helpBtn', 'closeHelpBtn');
+    const settingsModal = wireModal('settingsModal', null, 'closeSettingsBtn');
+    const confirmModal = $('confirmModal');
+    let confirmResolve = null;
+    function closeConfirm(result) {
+        confirmModal.classList.remove('show');
+        if (confirmResolve) { const r = confirmResolve; confirmResolve = null; r(result); }
+    }
+    $('confirmOkBtn').addEventListener('click', () => closeConfirm(true));
+    $('confirmCancelBtn').addEventListener('click', () => closeConfirm(false));
+    $('confirmCloseBtn').addEventListener('click', () => closeConfirm(false));
+    confirmModal.addEventListener('click', (e) => { if (e.target === confirmModal) closeConfirm(false); });
+    // opts.typeToConfirm: a word the user must type before the confirm button works.
+    function confirmDialog(opts) {
+        $('confirmTitle').textContent = opts.title || 'Confirm';
+        $('confirmBody').innerHTML = opts.bodyHtml || '';
+        const ok = $('confirmOkBtn');
+        ok.textContent = opts.okText || 'Confirm';
+        ok.className = 'btn ' + (opts.okClass || 'btn-primary');
+        ok.disabled = false;
+        let typed = null;
+        if (opts.typeToConfirm) {
+            $('confirmBody').insertAdjacentHTML('beforeend', '<label class="field-label" for="confirmTypeInput" style="margin-top:1rem;">Type ' + esc(opts.typeToConfirm) + ' to continue</label><input id="confirmTypeInput" class="text-input" autocomplete="off" spellcheck="false" style="width:100%;">');
+            typed = $('confirmTypeInput');
+            ok.disabled = true;
+            typed.addEventListener('input', () => { ok.disabled = typed.value.trim() !== opts.typeToConfirm; });
+            typed.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !ok.disabled) closeConfirm(true); });
+        }
+        confirmModal.classList.add('show');
+        (typed || ok).focus();
+        return new Promise((resolve) => { confirmResolve = resolve; });
+    }
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') { helpModal.classList.remove('show'); settingsModal.classList.remove('show'); if (confirmModal.classList.contains('show')) closeConfirm(false); }
+    });
+
+    // ------------------------------------------------------------- settings
+    const CRED_KEYS = ['X_CP_API_ID', 'X_CP_API_KEY', 'X_ECM_API_ID', 'X_ECM_API_KEY'];
+    document.querySelectorAll('.eye-toggle').forEach((b) => b.addEventListener('click', () => {
+        const i = $(b.dataset.target); i.type = i.type === 'password' ? 'text' : 'password';
+    }));
+    async function refreshCredProfiles() {
+        try {
+            const profiles = await api('/api/profiles');
+            const sel = $('credProfileSelect');
+            sel.innerHTML = '<option value="">— Select saved profile —</option>' + Object.keys(profiles).map((n) => '<option value="' + esc(n) + '">' + esc(n) + '</option>').join('');
+        } catch (e) { notify(e.message, 'error'); }
+    }
+    async function loadCurrentCreds() {
+        try {
+            const cur = await api('/api/profiles/current');
+            CRED_KEYS.forEach((k) => { $('c_' + k).value = (cur[k] && cur[k].value) || ''; });
+        } catch (e) { notify(e.message, 'error'); }
+    }
+    function readCreds() { const c = {}; CRED_KEYS.forEach((k) => { c[k] = $('c_' + k).value.trim(); }); return c; }
+    $('settingsBtn').addEventListener('click', () => { settingsModal.classList.add('show'); refreshCredProfiles(); loadCurrentCreds(); });
+    $('applyCredsBtn').addEventListener('click', async () => {
+        try { await post('/api/credentials/apply', { credentials: readCreds() }); notify('Credentials applied', 'success'); settingsModal.classList.remove('show'); }
+        catch (e) { notify(e.message, 'error'); }
+    });
+    $('loadCredBtn').addEventListener('click', async () => {
+        const name = $('credProfileSelect').value;
+        if (!name) return;
+        try { await post('/api/profiles/load', { name }); await loadCurrentCreds(); $('profileName').value = name; notify('Loaded profile ' + name, 'success'); }
+        catch (e) { notify(e.message, 'error'); }
+    });
+    $('deleteCredBtn').addEventListener('click', async () => {
+        const name = $('credProfileSelect').value;
+        if (!name) return;
+        const ok = await confirmDialog({ title: 'Delete profile', bodyHtml: 'Delete saved profile <strong>' + esc(name) + '</strong>?', okText: 'Delete', okClass: 'btn-danger' });
+        if (!ok) return;
+        try { await api('/api/profiles/' + encodeURIComponent(name), { method: 'DELETE' }); await refreshCredProfiles(); notify('Deleted ' + name, 'success'); }
+        catch (e) { notify(e.message, 'error'); }
+    });
+    $('saveCredBtn').addEventListener('click', async () => {
+        const name = $('profileName').value.trim();
+        if (!name) { notify('Enter a profile name', 'error'); return; }
+        const body = { name, credentials: readCreds() };
+        try {
+            try { await post('/api/profiles', body); }
+            catch (e) {
+                if (!/already exists/.test(e.message)) throw e;
+                const ok = await confirmDialog({ title: 'Replace profile', bodyHtml: 'Profile <strong>' + esc(name) + '</strong> exists. Replace it?', okText: 'Replace' });
+                if (!ok) return;
+                await post('/api/profiles', Object.assign(body, { overwrite: true }));
+            }
+            await refreshCredProfiles();
+            notify('Saved profile ' + name, 'success');
+        } catch (e) { notify(e.message, 'error'); }
+    });
+
+    // --------------------------------------------------------------- editors
+    const csvEditor = $('csvEditor'), tplEditor = $('tplEditor');
+
+    function payload(extra) {
+        const idColumn = $('idColumn').value;
+        return Object.assign({
+            csv: csvEditor.value, template: tplEditor.value,
+            id_type: $('idType').value, id_column: idColumn,
+            empty_mode: $('emptyMode').value, set_custom: $('setCustom').checked,
+            replace: $('replaceMode').checked,
+            preview_row: $('previewRow').value ? Number($('previewRow').value) : null,
+        }, extra || {});
+    }
+
+    function scheduleCheck() {
+        if (!job || job.state !== 'running') { setView('check'); }
+        clearTimeout(checkTimer);
+        checkTimer = setTimeout(runCheck, 450);
+    }
+    async function runCheck() {
+        const seq = ++checkSeq;
+        try {
+            const res = await post('/api/validate', payload());
+            if (seq !== checkSeq) return;
+            lastCheck = res;
+            renderCheck();
+        } catch (e) {
+            if (seq !== checkSeq) return;
+            lastCheck = null;
+            $('planSummary').innerHTML = '<span class="bad">' + esc(e.message) + '</span>';
+            updatePushButton();
+        }
+    }
+
+    function renderChips(headers, placeholders) {
+        const box = $('chips');
+        box.hidden = !headers.length;
+        const used = new Set((placeholders || []).map((p) => p.column.toLowerCase()));
+        box.innerHTML = headers.map((h) => '<button type="button" class="chip' + (used.has(h.toLowerCase()) ? ' used' : '') + '" data-col="' + esc(h) + '" title="Insert {{' + esc(h) + '}} into the template">' + esc(h) + '</button>').join('');
+    }
+    $('chips').addEventListener('click', (e) => {
+        const chip = e.target.closest('.chip');
+        if (!chip) return;
+        setTab('template');
+        const text = '{{' + chip.dataset.col + '}}';
+        tplEditor.focus();
+        tplEditor.setRangeText(text, tplEditor.selectionStart, tplEditor.selectionEnd, 'end');
+        scheduleCheck();
+    });
+
+    function fillSelect(sel, options, keep) {
+        const prev = keep !== undefined ? keep : sel.value;
+        sel.innerHTML = options.map((o) => '<option value="' + esc(o.value) + '">' + esc(o.label) + '</option>').join('');
+        if (options.some((o) => String(o.value) === String(prev))) sel.value = prev;
+    }
+
+    function renderCheck() {
+        const c = lastCheck;
+        if (!c) return;
+        renderChips(c.headers, c.placeholders);
+        // CSV info line
+        const n = c.rows.length;
+        $('csvInfo').textContent = c.csv_error ? c.csv_error : (n ? n + ' router row' + (n === 1 ? '' : 's') + ' · ' + c.headers.length + ' columns' : CSV_INFO_DEFAULT);
+        // identifier column
+        const prevCol = $('idColumn').value;
+        fillSelect($('idColumn'), [{ value: '', label: '— choose column —' }].concat(c.headers.map((h) => ({ value: h, label: h }))), prevCol);
+        // Keep the user's pick; otherwise show the server's best guess for this identifier type.
+        $('idColumn').value = c.headers.includes(prevCol) ? prevCol : (c.id_column || '');
+        // preview rows
+        const prevRow = $('previewRow').value;
+        const ready = c.rows.filter((r) => !r.error);
+        fillSelect($('previewRow'), ready.map((r) => ({ value: r.n, label: 'Row ' + r.n + ' · ' + (r.label || r.ident) })), prevRow);
+        $('previewRow').hidden = !(tab === 'preview' && ready.length);
+        // template status
+        const st = $('tplStatus');
+        if (c.template_error) { st.className = 'tpl-status bad'; st.textContent = c.template_error; }
+        else if (c.bad_filters.length) { st.className = 'tpl-status bad'; st.textContent = 'Unknown filter: ' + c.bad_filters.join(', '); }
+        else if (c.missing.length) { st.className = 'tpl-status bad'; st.textContent = 'Not in the CSV: ' + c.missing.join(', '); }
+        else {
+            const cols = Array.from(new Set(c.placeholders.map((p) => p.column)));
+            st.className = 'tpl-status ok';
+            st.textContent = 'Valid JSON · ' + (cols.length ? cols.length + ' column' + (cols.length === 1 ? '' : 's') + ' used: ' + cols.join(', ') : 'no placeholders yet, every router would get the same config');
+        }
+        if (!tplEditor.value.trim()) { st.className = 'tpl-status idle'; st.innerHTML = 'Paste the JSON from NCM, then swap values for <code>{{column}}</code> placeholders.'; }
+        // preview
+        if (tab === 'preview') {
+            $('previewBox').value = c.preview ? c.preview.text
+                : (!c.rows.length && !c.csv_error ? PREVIEW_EMPTY
+                    : (c.blocking_error ? '// ' + c.blocking_error : '// Pick a row that has no errors'));
+        }
+        // summary
+        const bad = c.rows.filter((r) => r.error).length;
+        const sum = $('planSummary');
+        if (!c.rows.length && !c.csv_error) sum.textContent = 'Load a CSV and a JSON template to check them.';
+        else if (c.blocking_error) sum.innerHTML = '<span class="bad">' + esc(c.blocking_error) + '</span>';
+        else sum.innerHTML = '<span class="ok">' + c.ready_count + ' of ' + c.rows.length + ' routers ready</span>' + (bad ? ' · <span class="bad">' + bad + ' with errors will be skipped</span> (see Routers below)' : '');
+        updatePushButton();
+        renderStats();
+        renderTable();
+        markRowErrors();
+    }
+
+    // Routers that failed in the last run AND are ready in the CSV that is in the editor now.
+    // Matching by router (not row number) keeps Retry correct after edits, and empty after a new CSV.
+    function retryTargets() {
+        if (!serverRetryOk || !job || !job.rows || !lastCheck) return [];
+        const failed = new Set(job.rows.filter((r) => r.status === 'failed' && r.ident).map((r) => r.ident));
+        return lastCheck.rows.filter((r) => !r.error && r.ident && failed.has(r.ident)).map((r) => r.ident);
+    }
+
+    function updatePushButton() {
+        const running = job && job.state === 'running';
+        const ok = lastCheck && !lastCheck.blocking_error && lastCheck.ready_count > 0;
+        const replace = $('replaceMode').checked;
+        $('pushBtn').disabled = running || !ok;
+        $('pushBtn').className = 'btn ' + (replace ? 'btn-danger' : 'btn-primary');
+        const noun = ok ? lastCheck.ready_count + ' router' + (lastCheck.ready_count === 1 ? '' : 's') : '';
+        $('pushBtn').textContent = ok ? (replace ? 'Replace config on ' : 'Push to ') + noun : (replace ? 'Replace config' : 'Push to NCM');
+        $('replaceNote').hidden = !replace;
+        $('cancelBtn').hidden = !running;
+        const failed = retryTargets().length;
+        $('retryBtn').hidden = running || !failed;
+        $('retryBtn').textContent = 'Retry ' + failed + ' failed';
+        if (job && job.log_name) { $('logLink').hidden = false; $('logLink').href = '/api/log?name=' + encodeURIComponent(job.log_name); }
+    }
+
+    ['input'].forEach((ev) => { csvEditor.addEventListener(ev, scheduleCheck); tplEditor.addEventListener(ev, scheduleCheck); });
+    $('replaceMode').addEventListener('change', updatePushButton);
+    ['change'].forEach((ev) => { ['idType', 'idColumn', 'emptyMode', 'setCustom', 'previewRow'].forEach((id) => $(id).addEventListener(ev, () => {
+        if (id === 'idType') $('idColumn').value = '';
+        scheduleCheck();
+    })); });
+
+    // tabs: template / preview
+    let tab = 'template';
+    function setTab(t) {
+        tab = t;
+        $('tabTemplate').classList.toggle('active', t === 'template');
+        $('tabPreview').classList.toggle('active', t === 'preview');
+        $('tabTemplate').setAttribute('aria-selected', t === 'template');
+        $('tabPreview').setAttribute('aria-selected', t === 'preview');
+        tplEditor.hidden = t !== 'template';
+        $('previewBox').hidden = t !== 'preview';
+        $('previewRow').hidden = !(t === 'preview' && lastCheck && lastCheck.rows.some((r) => !r.error));
+        if (t === 'preview') runCheck();
+    }
+    $('tabTemplate').addEventListener('click', () => setTab('template'));
+    $('tabPreview').addEventListener('click', () => setTab('preview'));
+
+    // ----------------------------------------------- CSV table (grid) view
+    // The CSV text in #csvEditor stays the single source of truth: every grid
+    // edit is written back to it, so validation and pushes never see a
+    // different copy. Row 0 of `grid` is the header row.
+    const gridWrap = $('gridWrap'), gridTable = $('grid');
+    const MIN_COLS = 6, MIN_ROWS = 14, MAX_RENDER_ROWS = 3000, MAX_UNDO = 20;
+    let grid = [[]], activeCell = null, undoStack = [], rowNums = [];
+    let csvView = localStorage.getItem('bulkCfgCsvView') === 'text' ? 'text' : 'table';
+
+    function parseDelimited(text, delim) {
+        text = String(text).replace(/^\ufeff/, '');
+        const rows = [];
+        let row = [], cell = '', quoted = false;
+        for (let i = 0; i < text.length; i++) {
+            const ch = text[i];
+            if (quoted) {
+                if (ch === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else quoted = false; }
+                else cell += ch;
+            } else if (ch === '"' && cell === '') quoted = true;
+            else if (ch === delim) { row.push(cell); cell = ''; }
+            else if (ch === '\n' || ch === '\r') {
+                if (ch === '\r' && text[i + 1] === '\n') i++;
+                row.push(cell); rows.push(row); row = []; cell = '';
+            } else cell += ch;
+        }
+        if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+        return rows;
+    }
+    const cellBlank = (v) => !String(v === undefined || v === null ? '' : v).trim();
+    const rowBlank = (row) => row.every(cellBlank);
+    const csvCell = (v) => { const s = String(v === undefined || v === null ? '' : v); return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    const colCount = () => (grid.length ? grid[0].length : 0);
+
+    function gridToCsv() {
+        const rows = grid.map((r) => r.slice());
+        while (rows.length && rowBlank(rows[rows.length - 1])) rows.pop();
+        if (!rows.length) return '';
+        let w = rows.reduce((m, r) => Math.max(m, r.length), 0);
+        while (w > 0 && rows.every((r) => cellBlank(r[w - 1]))) w--;
+        return rows.map((r) => r.slice(0, w).map(csvCell).join(',')).join('\n') + '\n';
+    }
+    function padGrid(minRows, minCols) {
+        const w = grid.reduce((m, r) => Math.max(m, r.length), minCols);
+        grid.forEach((r) => { while (r.length < w) r.push(''); });
+        while (grid.length < minRows) grid.push(new Array(w).fill(''));
+    }
+    function computeNumbers() {
+        // The server skips blank rows, so row numbers count only filled rows.
+        rowNums = [0];
+        let n = 0;
+        for (let r = 1; r < grid.length; r++) rowNums[r] = rowBlank(grid[r]) ? 0 : ++n;
+    }
+    function rowHtml(r) {
+        let html = '<tr data-r="' + r + '"><td class="gutter" title="Select this row">' + (r === 0 ? 'Hdr' : (rowNums[r] || '')) + '</td>';
+        const row = grid[r];
+        for (let c = 0; c < row.length; c++) html += '<td contenteditable="true" spellcheck="false" data-c="' + c + '">' + esc(row[c]) + '</td>';
+        return html + '</tr>';
+    }
+    function renderGrid() {
+        computeNumbers();
+        const shown = Math.min(grid.length, MAX_RENDER_ROWS);
+        const parts = [];
+        for (let r = 0; r < shown; r++) parts.push(rowHtml(r));
+        gridTable.tBodies[0].innerHTML = parts.join('');
+        $('gridNote').textContent = grid.length > MAX_RENDER_ROWS
+            ? 'Showing the first ' + MAX_RENDER_ROWS + ' rows. The rest are kept; use Text view to see them.'
+            : 'Paste a block from Excel or Sheets into any cell. Enter, Tab and arrow keys move.';
+        $('gUndo').disabled = !undoStack.length;
+        markRowErrors();
+    }
+    function loadGrid(text) {
+        grid = parseDelimited(text, ',').filter((r) => !rowBlank(r));
+        padGrid(Math.max(MIN_ROWS, grid.length + 3), MIN_COLS);
+        activeCell = null;
+        renderGrid();
+    }
+    function syncText() { csvEditor.value = gridToCsv(); scheduleCheck(); }
+    function markRowErrors() {
+        if (csvView !== 'table') return;
+        const errs = new Map();
+        if (lastCheck) lastCheck.rows.forEach((r) => { if (r.error) errs.set(r.n, r.error); });
+        Array.prototype.forEach.call(gridTable.tBodies[0].rows, (tr, r) => {
+            const msg = r >= 1 ? errs.get(rowNums[r]) : null;
+            tr.classList.toggle('row-error', !!msg);
+            tr.cells[0].title = msg ? 'Row ' + rowNums[r] + ': ' + msg : (r === 0 ? 'Header row' : 'Select this row');
+        });
+    }
+    function renumber() {
+        computeNumbers();
+        Array.prototype.forEach.call(gridTable.tBodies[0].rows, (tr, r) => { tr.cells[0].textContent = r === 0 ? 'Hdr' : (rowNums[r] || ''); });
+        markRowErrors();
+    }
+    function cellEl(r, c) { const tr = gridTable.tBodies[0].rows[r]; return tr ? tr.cells[c + 1] : null; }
+    function selectContents(td) {
+        const range = document.createRange();
+        range.selectNodeContents(td);
+        const sel = window.getSelection();
+        sel.removeAllRanges(); sel.addRange(range);
+    }
+    function focusCell(r, c, select) {
+        const td = cellEl(r, c);
+        if (!td) return;
+        td.focus();
+        if (select) selectContents(td);
+    }
+    function ensureRows(count) {
+        while (grid.length < count) {
+            grid.push(new Array(colCount()).fill(''));
+            if (grid.length <= MAX_RENDER_ROWS) gridTable.tBodies[0].insertAdjacentHTML('beforeend', rowHtml(grid.length - 1));
+        }
+    }
+    function ensureTrailingRows() {
+        let last = grid.length - 1;
+        while (last > 0 && rowBlank(grid[last])) last--;
+        ensureRows(last + 3);
+    }
+    function moveTo(r, c, wrap) {
+        if (r < 0 || c < 0) return;
+        if (c >= colCount()) { if (!wrap) return; r += 1; c = 0; }
+        if (r >= MAX_RENDER_ROWS) return;
+        ensureRows(r + 1);
+        focusCell(r, c, true);
+    }
+    function pushUndo() {
+        undoStack.push(grid.map((r) => r.slice()));
+        if (undoStack.length > MAX_UNDO) undoStack.shift();
+    }
+    function structural(change, focusAt) {
+        pushUndo();
+        change();
+        padGrid(MIN_ROWS, MIN_COLS);
+        renderGrid();
+        syncText();
+        if (focusAt) focusCell(focusAt[0], focusAt[1], focusAt[2]);
+    }
+
+    gridTable.addEventListener('input', (e) => {
+        const td = e.target.closest('td[data-c]');
+        if (!td) return;
+        const r = +td.parentNode.dataset.r, c = +td.dataset.c;
+        const wasBlank = rowBlank(grid[r]);
+        grid[r][c] = td.textContent;
+        if (rowBlank(grid[r]) !== wasBlank) renumber();
+        ensureTrailingRows();
+        syncText();
+    });
+    gridTable.addEventListener('focusin', (e) => {
+        const td = e.target.closest('td[data-c]');
+        if (!td) return;
+        activeCell = { r: +td.parentNode.dataset.r, c: +td.dataset.c };
+        gridTable.querySelectorAll('tr.active-row').forEach((tr) => tr.classList.remove('active-row'));
+        td.parentNode.classList.add('active-row');
+    });
+    gridTable.addEventListener('click', (e) => {
+        const gutter = e.target.closest('td.gutter');
+        if (gutter) focusCell(+gutter.parentNode.dataset.r, 0, true);
+    });
+    gridTable.addEventListener('keydown', (e) => {
+        const td = e.target.closest('td[data-c]');
+        if (!td || e.isComposing) return;
+        const r = +td.parentNode.dataset.r, c = +td.dataset.c;
+        const sel = window.getSelection();
+        const atStart = sel.isCollapsed && sel.anchorOffset === 0;
+        const atEnd = sel.isCollapsed && sel.anchorOffset >= td.textContent.length;
+        switch (e.key) {
+            case 'Enter': e.preventDefault(); moveTo(r + (e.shiftKey ? -1 : 1), c); break;
+            case 'ArrowDown': e.preventDefault(); moveTo(r + 1, c); break;
+            case 'ArrowUp': e.preventDefault(); moveTo(r - 1, c); break;
+            case 'ArrowLeft': if (!sel.isCollapsed || atStart) { e.preventDefault(); moveTo(r, c - 1); } break;
+            case 'ArrowRight': if (!sel.isCollapsed || atEnd) { e.preventDefault(); moveTo(r, c + 1); } break;
+            case 'Tab':
+                e.preventDefault();
+                if (!e.shiftKey) moveTo(r, c + 1, true);
+                else if (c > 0) moveTo(r, c - 1);
+                else if (r > 0) moveTo(r - 1, colCount() - 1);
+                break;
+            default: break;
+        }
+    });
+    gridTable.addEventListener('paste', (e) => {
+        const td = e.target.closest('td[data-c]');
+        if (!td) return;
+        e.preventDefault();
+        const text = (e.clipboardData || window.clipboardData).getData('text');
+        if (!text) return;
+        const trimmed = text.replace(/[\r\n]+$/, '');
+        if (!/[\t\r\n]/.test(trimmed)) { document.execCommand('insertText', false, trimmed); return; }
+        // Excel and Sheets copy tab-separated text. Pasted CSV text works too.
+        const delim = trimmed.indexOf('\t') !== -1 ? '\t' : (trimmed.indexOf(',') !== -1 ? ',' : '\t');
+        const block = parseDelimited(trimmed, delim);
+        const blank = grid.every(rowBlank);
+        const r0 = blank ? 0 : +td.parentNode.dataset.r, c0 = blank ? 0 : +td.dataset.c;
+        structural(() => {
+            const width = block.reduce((m, r) => Math.max(m, r.length), 0);
+            grid.forEach((row) => { while (row.length < c0 + width) row.push(''); });
+            while (grid.length < r0 + block.length + 2) grid.push(new Array(colCount()).fill(''));
+            block.forEach((line, i) => line.forEach((v, j) => { grid[r0 + i][c0 + j] = v; }));
+        }, [r0, c0, false]);
+        notify('Pasted ' + block.length + ' row' + (block.length === 1 ? '' : 's') + ' × ' + block.reduce((m, r) => Math.max(m, r.length), 0) + ' columns', 'success');
+    });
+
+    $('gUndo').addEventListener('click', () => {
+        if (!undoStack.length) return;
+        grid = undoStack.pop();
+        renderGrid(); syncText();
+    });
+    $('gAddRow').addEventListener('click', () => {
+        let last = grid.length - 1;
+        while (last > 0 && rowBlank(grid[last])) last--;
+        const at = activeCell && activeCell.r >= 1 ? activeCell.r + 1 : last + 1;
+        const col = activeCell ? activeCell.c : 0;
+        structural(() => grid.splice(at, 0, new Array(colCount()).fill('')), [at, col, false]);
+    });
+    $('gAddCol').addEventListener('click', () => {
+        const at = activeCell ? activeCell.c + 1 : colCount();
+        structural(() => grid.forEach((row) => row.splice(at, 0, '')), [0, at, true]);
+    });
+    $('gDelRow').addEventListener('click', () => {
+        if (!activeCell || activeCell.r < 1) { notify('Click a cell in the row you want to delete (not the header)', 'info'); return; }
+        const r = activeCell.r;
+        structural(() => grid.splice(r, 1), [Math.min(r, grid.length - 1), activeCell.c, false]);
+    });
+    $('gDelCol').addEventListener('click', () => {
+        if (!activeCell) { notify('Click a cell in the column you want to delete', 'info'); return; }
+        if (colCount() <= 1) return;
+        const c = activeCell.c, name = grid[0][c];
+        structural(() => grid.forEach((row) => row.splice(c, 1)), [0, Math.min(c, colCount() - 1), false]);
+        notify('Deleted column' + (name ? " '" + name + "'" : '') + '. Undo brings it back.', 'info');
+    });
+
+    function setCsvView(v) {
+        csvView = v;
+        localStorage.setItem('bulkCfgCsvView', v);
+        $('csvViewTable').classList.toggle('active', v === 'table');
+        $('csvViewText').classList.toggle('active', v === 'text');
+        $('csvViewTable').setAttribute('aria-selected', v === 'table');
+        $('csvViewText').setAttribute('aria-selected', v === 'text');
+        csvEditor.hidden = v !== 'text';
+        gridWrap.hidden = v !== 'table';
+        $('gridTools').hidden = v !== 'table';
+        if (v === 'table') { undoStack = []; loadGrid(csvEditor.value); }
+    }
+    $('csvViewTable').addEventListener('click', () => setCsvView('table'));
+    $('csvViewText').addEventListener('click', () => setCsvView('text'));
+    // Programmatic replacement of the CSV (file, example, clear).
+    function setCsvText(text) {
+        csvEditor.value = text;
+        undoStack = [];
+        lastCheck = null;          // the old check described the old CSV
+        updatePushButton();
+        if (csvView === 'table') loadGrid(text);
+        scheduleCheck();
+    }
+    setCsvView(csvView);
+
+    // Draggable divider between the two editors. Position is a percentage of
+    // the workspace width, kept in this browser.
+    const workspace = document.querySelector('.workspace'), splitter = $('splitter');
+    const SPLIT_MIN = 15, SPLIT_MAX = 85;
+    function setSplit(pct, save) {
+        pct = Math.min(SPLIT_MAX, Math.max(SPLIT_MIN, pct));
+        workspace.style.setProperty('--split', pct.toFixed(1));
+        splitter.setAttribute('aria-valuenow', Math.round(pct));
+        if (save) localStorage.setItem('bulkCfgSplit', pct.toFixed(1));
+    }
+    function currentSplit() { return parseFloat(workspace.style.getPropertyValue('--split')) || 50; }
+    const savedSplit = parseFloat(localStorage.getItem('bulkCfgSplit'));
+    if (savedSplit) setSplit(savedSplit, false);
+    splitter.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        splitter.setPointerCapture(e.pointerId);
+        document.body.classList.add('dragging');
+    });
+    splitter.addEventListener('pointermove', (e) => {
+        if (!splitter.hasPointerCapture(e.pointerId)) return;
+        const rect = workspace.getBoundingClientRect();
+        setSplit(((e.clientX - rect.left) / rect.width) * 100, false);
+    });
+    const endDrag = (e) => {
+        if (!splitter.hasPointerCapture(e.pointerId)) return;
+        splitter.releasePointerCapture(e.pointerId);
+        document.body.classList.remove('dragging');
+        setSplit(currentSplit(), true);
+    };
+    splitter.addEventListener('pointerup', endDrag);
+    splitter.addEventListener('pointercancel', endDrag);
+    splitter.addEventListener('dblclick', () => setSplit(50, true));
+    splitter.addEventListener('keydown', (e) => {
+        const step = e.shiftKey ? 10 : 2;
+        if (e.key === 'ArrowLeft') { e.preventDefault(); setSplit(currentSplit() - step, true); }
+        else if (e.key === 'ArrowRight') { e.preventDefault(); setSplit(currentSplit() + step, true); }
+        else if (e.key === 'Home') { e.preventDefault(); setSplit(SPLIT_MIN, true); }
+        else if (e.key === 'End') { e.preventDefault(); setSplit(SPLIT_MAX, true); }
+    });
+
+    // CSV file loading
+    function readFile(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => { setCsvText(String(reader.result || '').replace(/^\ufeff/, '')); notify('Loaded ' + file.name, 'success'); };
+        reader.onerror = () => notify('Could not read ' + file.name, 'error');
+        reader.readAsText(file);
+    }
+    $('openCsvBtn').addEventListener('click', () => $('csvFile').click());
+    $('csvFile').addEventListener('change', (e) => { readFile(e.target.files[0]); e.target.value = ''; });
+    [csvEditor, gridWrap].forEach((zone) => {
+        ['dragenter', 'dragover'].forEach((ev) => zone.addEventListener(ev, (e) => { e.preventDefault(); zone.classList.add('drag'); }));
+        ['dragleave', 'drop'].forEach((ev) => zone.addEventListener(ev, (e) => { e.preventDefault(); zone.classList.remove('drag'); if (ev === 'drop' && e.dataTransfer.files.length) readFile(e.dataTransfer.files[0]); }));
+    });
+    $('exampleBtn').addEventListener('click', () => {
+        tplEditor.value = EXAMPLE_TEMPLATE;
+        $('idColumn').value = ''; setCsvText(EXAMPLE_CSV);
+        notify('Example loaded. Its router IDs are made up, so a push will report "No device found".', 'info');
+    });
+    $('clearBtn').addEventListener('click', async () => {
+        if (!csvEditor.value && !tplEditor.value) return;
+        const ok = await confirmDialog({ title: 'Clear editors', bodyHtml: 'Clear the CSV and the JSON template?', okText: 'Clear', okClass: 'btn-danger' });
+        if (!ok) return;
+        tplEditor.value = ''; $('idColumn').value = ''; setCsvText('');
+    });
+
+    // ------------------------------------------------------------ results
+    function currentRows() {
+        if (view === 'run' && job && job.rows) return job.rows;
+        if (!lastCheck) return [];
+        return lastCheck.rows.filter((r) => r.included !== false).map((r) => ({ n: r.n, ident: r.ident, label: r.label, status: r.error ? 'error' : 'ready', message: r.error || '' }));
+    }
+    function renderStats() {
+        const rows = currentRows();
+        const count = (f) => rows.filter(f).length;
+        $('stTotal').textContent = rows.length;
+        if (view === 'run' && job && job.rows) {
+            $('stOk').textContent = job.success || 0; $('stFail').textContent = job.failed || 0;
+            $('stSkip').textContent = (job.skipped || 0) + (job.canceled || 0);
+            $('stRem').textContent = Math.max(0, job.total - job.processed);
+        } else {
+            $('stOk').textContent = 0; $('stFail').textContent = 0;
+            $('stSkip').textContent = count((r) => r.status === 'error');
+            $('stRem').textContent = count((r) => r.status === 'ready');
+        }
+        document.querySelectorAll('.stat-card').forEach((c) => c.classList.toggle('active', c.dataset.filter === filter));
+    }
+    document.querySelectorAll('.stat-card').forEach((card) => card.addEventListener('click', () => {
+        filter = (filter === card.dataset.filter) ? 'all' : card.dataset.filter;
+        tableSig = ''; renderStats(); renderTable();
+    }));
+    function matchesFilter(r) {
+        switch (filter) {
+            case 'all': return true;
+            case 'success': return r.status === 'success';
+            case 'failed': return r.status === 'failed';
+            case 'skipped': return r.status === 'skipped' || r.status === 'canceled' || r.status === 'error';
+            case 'remaining': return r.status === 'pending' || r.status === 'running' || r.status === 'ready';
+            default: return true;
+        }
+    }
+    function renderTable() {
+        const pane = $('routersPane');
+        let rows = currentRows().filter(matchesFilter);
+        rows = rows.slice().sort((a, b) => {
+            const av = a[sort.key], bv = b[sort.key];
+            if (sort.key === 'n') return (a.n - b.n) * sort.dir;
+            return String(av || '').localeCompare(String(bv || ''), undefined, { numeric: true }) * sort.dir;
+        });
+        const sig = view + filter + sort.key + sort.dir + JSON.stringify(rows);
+        if (sig === tableSig) return;
+        tableSig = sig;
+        if (!rows.length) { pane.innerHTML = '<div class="empty-state">' + (currentRows().length ? 'No rows match this filter.' : 'No routers yet.') + '</div>'; return; }
+        const th = (key, label) => '<th data-sort="' + key + '"' + (sort.key === key ? ' class="sorted"' : '') + '>' + label + '<span class="sort-arrow">' + (sort.key === key ? (sort.dir === 1 ? '↑' : '↓') : '↕') + '</span></th>';
+        const shown = rows.slice(0, MAX_TABLE_ROWS);
+        pane.innerHTML = '<table class="pick-table"><thead><tr>' + th('n', 'Row') + th('ident', 'Router') + th('label', 'Name') + th('status', 'Status') + '<th>Details</th></tr></thead><tbody>'
+            + shown.map((r) => '<tr><td class="cell-mono">' + r.n + '</td><td class="cell-mono">' + esc(r.ident) + '</td><td>' + esc(r.label) + '</td><td><span class="badge ' + esc(r.status) + '">' + esc(r.status) + '</span></td><td class="msg">' + esc(r.message) + '</td></tr>').join('')
+            + '</tbody></table>' + (rows.length > shown.length ? '<div class="empty-state">Showing the first ' + shown.length + ' of ' + rows.length + ' rows. The log has them all.</div>' : '');
+    }
+    $('routersPane').addEventListener('click', (e) => {
+        const h = e.target.closest('th[data-sort]');
+        if (!h) return;
+        sort = { key: h.dataset.sort, dir: sort.key === h.dataset.sort ? -sort.dir : 1 };
+        tableSig = ''; renderTable();
+    });
+
+    function setView(v) {
+        view = v;
+        $('viewCheck').classList.toggle('active', v === 'check');
+        $('viewRun').classList.toggle('active', v === 'run');
+        tableSig = '';
+        renderStats(); renderTable(); renderProgress();
+    }
+    $('viewCheck').addEventListener('click', () => setView('check'));
+    $('viewRun').addEventListener('click', () => setView('run'));
+
+    let pane = 'routers';
+    function setPane(p) {
+        pane = p;
+        $('tabRouters').classList.toggle('active', p === 'routers');
+        $('tabLog').classList.toggle('active', p === 'log');
+        $('tabRouters').setAttribute('aria-selected', p === 'routers');
+        $('tabLog').setAttribute('aria-selected', p === 'log');
+        $('routersPane').hidden = p !== 'routers';
+        $('logBox').hidden = p !== 'log';
+        $('viewToggle').hidden = p !== 'routers' || !job || !job.rows;
+        if (p === 'log') $('logBox').scrollTop = $('logBox').scrollHeight;
+    }
+    $('tabRouters').addEventListener('click', () => setPane('routers'));
+    $('tabLog').addEventListener('click', () => setPane('log'));
+
+    function fmtDuration(sec) {
+        sec = Math.max(0, Math.round(sec));
+        const m = Math.floor(sec / 60), s = sec % 60;
+        return m ? m + 'm ' + s + 's' : s + 's';
+    }
+    function renderProgress() {
+        const fill = $('progressFill');
+        if (view !== 'run' || !job || !job.total) {
+            fill.style.width = '0%'; fill.className = 'progress-fill';
+            $('progressText').textContent = 'Not started'; $('progressRight').textContent = '';
+            if (job && job.total) $('progressText').textContent = 'Last run: ' + job.processed + ' of ' + job.total;
+            return;
+        }
+        const pct = Math.round((job.processed / job.total) * 100);
+        fill.style.width = pct + '%';
+        fill.className = 'progress-fill' + (job.state === 'running' ? '' : (job.failed ? ' failed' : ' done'));
+        const label = { running: 'Pushing', done: 'Finished', canceled: 'Canceled', error: 'Stopped by an error' }[job.state] || job.state;
+        $('progressText').textContent = label + ': ' + job.processed + ' of ' + job.total + ' (' + pct + '%)';
+        const end = job.finished_at || (Date.now() / 1000);
+        $('progressRight').textContent = job.threads + ' threads · ' + fmtDuration(end - job.started_at) + (job.error ? ' · ' + job.error : '');
+    }
+
+    // ------------------------------------------------------------- job runs
+    async function pollOnce() {
+        try {
+            const st = await api('/api/jobs/status');
+            if (st.state === 'idle') { stopPoll(); return; }
+            job = st;
+            $('viewToggle').hidden = pane !== 'routers';
+            renderProgress(); renderStats(); renderTable(); updatePushButton();
+            const lg = await api('/api/jobs/log?after=' + logNext);
+            if (lg.lines.length) {
+                const box = $('logBox');
+                const atEnd = box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
+                box.textContent += (box.textContent ? '\n' : '') + lg.lines.join('\n');
+                logNext = lg.next;
+                if (atEnd) box.scrollTop = box.scrollHeight;
+            }
+            if (st.state !== 'running') stopPoll();
+        } catch (e) { /* server briefly busy; the next tick retries */ }
+    }
+    function startPoll() { stopPoll(); pollTimer = setInterval(pollOnce, 1000); pollOnce(); }
+    function stopPoll() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } }
+
+    async function startPush(onlyIdents) {
+        const c = lastCheck;
+        if (!c || c.blocking_error) { notify((c && c.blocking_error) || 'Nothing to push yet', 'error'); return; }
+        const extra = onlyIdents ? { only_idents: onlyIdents } : {};
+        const target = onlyIdents ? onlyIdents.length : c.ready_count;
+        const skipped = onlyIdents ? 0 : c.rows.filter((r) => r.error).length;
+        const replace = $('replaceMode').checked;
+        const skipText = skipped ? ' <strong>' + skipped + '</strong> row' + (skipped === 1 ? ' has' : 's have') + ' errors and will be skipped.' : '';
+        const ok = replace
+            ? await confirmDialog({
+                title: 'Replace config on ' + target + ' router' + (target === 1 ? '' : 's'),
+                bodyHtml: 'This overwrites the <strong>entire device-level config</strong> of <strong>' + target + '</strong> router' + (target === 1 ? '' : 's') + ' with your template, using PUT.' + skipText
+                    + '<ul style="margin:0.75rem 0 0 1.25rem;font-size:0.875rem;"><li>Settings the template does not list are reset to the group or default value.</li>'
+                    + '<li>That includes passwords and keys you did not include.</li>'
+                    + '<li>It cannot be undone from this app.</li></ul>',
+                okText: 'Replace config', okClass: 'btn-danger', typeToConfirm: 'REPLACE'
+            })
+            : await confirmDialog({
+                title: onlyIdents ? 'Retry failed routers' : 'Push config to NCM',
+                bodyHtml: 'Send the configuration to <strong>' + target + '</strong> router' + (target === 1 ? '' : 's') + '.' + skipText
+                    + '<p class="meta-text" style="margin-top:0.75rem;">Each router gets a PATCH containing only the settings in your template. Passwords you did not list are not touched. Eight routers run at a time.</p>',
+                okText: 'Push', okClass: 'btn-primary'
+            });
+        if (!ok) return;
+        try {
+            await post('/api/jobs/push', payload(extra));
+            logNext = 0; $('logBox').textContent = '';
+            job = null; tableSig = '';
+            setView('run'); setPane('routers');
+            startPoll();
+        } catch (e) { notify(e.message, 'error'); }
+    }
+    $('pushBtn').addEventListener('click', () => startPush(null));
+    $('retryBtn').addEventListener('click', () => {
+        const failed = retryTargets();
+        if (failed.length) startPush(failed);
+    });
+    $('cancelBtn').addEventListener('click', async () => {
+        try { await post('/api/jobs/cancel'); notify('Canceling: routers already in progress will finish', 'info'); }
+        catch (e) { notify(e.message, 'error'); }
+    });
+
+    window.addEventListener('beforeunload', (e) => {
+        if ((job && job.state === 'running') || csvEditor.value.trim() || tplEditor.value.trim()) { e.preventDefault(); e.returnValue = ''; }
+    });
+
+    // ----------------------------------------------------------------- init
+    (async function init() {
+        runCheck();     // settle every panel now, so nothing shifts the first time a tab is clicked
+        try {
+            const cfg = await api('/api/config');
+            if (!cfg.credentials_ready) notify('API credentials are not set. Open Settings (gear icon) to add them.', 'info');
+            // A server from before retry-by-router would read the request wrongly, so Retry stays hidden there.
+            serverRetryOk = (cfg.features || []).includes('retry_by_router');
+            if (!(cfg.features || []).includes('replace')) {
+                // This page is newer than the running server. Refuse the mode instead of letting the server ignore it.
+                $('replaceMode').disabled = true;
+                $('replaceMode').parentNode.title = 'The server was started before this option existed. Restart it to enable Replace.';
+                $('replaceMode').parentNode.style.opacity = '0.5';
+                notify('This server is older than the page. Restart it (python3 -u web_apps/bulk_config/serve.py) to enable "Replace entire config".', 'info');
+            }
+        } catch (e) { /* ignore */ }
+        try {
+            const st = await api('/api/jobs/status');
+            if (st.state && st.state !== 'idle') { job = st; setView('run'); startPoll(); }
+        } catch (e) { /* ignore */ }
+        renderProgress(); renderStats(); renderTable(); updatePushButton();
+    })();
+})();
+</script>
+</body>
+</html>

@@ -20,13 +20,14 @@ Interactive web applications for managing, configuring, and monitoring Cradlepoi
 | [netcloud_router_lookup](netcloud_router_lookup/) | 8000 | `router_lookup.py` | Search routers across multiple accounts |
 | [rma_wizard](rma_wizard/) | 8080 | `rma_wizard.py` | Step-by-step wizard for migrating configuration from a failed router to its RMA replacement |
 | [lan_manager_profile_manager](lan_manager_profile_manager/) | 8000 | `serve.py` | Create, copy, edit and delete Remote Connect LAN Manager profiles in bulk, disable LAN Manager, and clean up orphaned profiles (needs `NCM_API_TOKEN`) |
+| [bulk_config](bulk_config/) | 8110 | `serve.py` | Build a per-router device config from a CSV (spreadsheet-style table) and a JSON template with `{{column}}` placeholders, and PATCH it to every router with 8 threads, live progress and a log |
 | [revert_device_firewall](revert_device_firewall/) | 8090 | `serve.py` | Remove device-level `security` (zone firewall) config overrides so devices inherit their group's firewall config |
 | [cisco_to_cradlepoint_zfw_converter](cisco_to_cradlepoint_zfw_converter/) | 5001 | `app.py` | Convert Cisco router configs to Cradlepoint zone firewall format |
 | [web_app_template](web_app_template/) | 8000 | `serve.py` | Style/layout starting point for new apps, not a tool in itself |
 
 Some ports are shared by more than one app (8000 and 8065), so run those apps one at a time.
 
-`modem_upgrades`, `revert_device_firewall` and `lan_manager_profile_manager` bind `127.0.0.1` rather than `0.0.0.0`,
+`modem_upgrades`, `revert_device_firewall`, `lan_manager_profile_manager` and `bulk_config` bind `127.0.0.1` rather than `0.0.0.0`,
 since they can push firmware or config changes to a fleet. Every other app binds all
 interfaces.
 
