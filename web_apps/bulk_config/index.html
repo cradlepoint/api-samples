@@ -629,6 +629,10 @@
         const box = $('chips');
         box.hidden = !headers.length;
         const used = new Set((placeholders || []).map((p) => p.column.toLowerCase()));
+        // Columns used outside the template: the router identifier, and custom1/custom2 when enabled.
+        const idCol = $('idColumn').value.toLowerCase();
+        if (idCol) used.add(idCol);
+        if ($('setCustom').checked) { used.add('custom1'); used.add('custom2'); }
         box.innerHTML = headers.map((h) => '<button type="button" class="chip' + (used.has(h.toLowerCase()) ? ' used' : '') + '" data-col="' + esc(h) + '" title="Insert {{' + esc(h) + '}} into the template">' + esc(h) + '</button>').join('');
     }
     $('chips').addEventListener('click', (e) => {
@@ -650,7 +654,6 @@
     function renderCheck() {
         const c = lastCheck;
         if (!c) return;
-        renderChips(c.headers, c.placeholders);
         // CSV info line
         const n = c.rows.length;
         $('csvInfo').textContent = c.csv_error ? c.csv_error : (n ? n + ' router row' + (n === 1 ? '' : 's') + ' · ' + c.headers.length + ' columns' : CSV_INFO_DEFAULT);
@@ -659,6 +662,7 @@
         fillSelect($('idColumn'), [{ value: '', label: '— choose column —' }].concat(c.headers.map((h) => ({ value: h, label: h }))), prevCol);
         // Keep the user's pick; otherwise show the server's best guess for this identifier type.
         $('idColumn').value = c.headers.includes(prevCol) ? prevCol : (c.id_column || '');
+        renderChips(c.headers, c.placeholders);
         // preview rows
         const prevRow = $('previewRow').value;
         const ready = c.rows.filter((r) => !r.error);

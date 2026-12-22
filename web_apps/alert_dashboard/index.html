@@ -1048,6 +1048,13 @@ body {
                     populateTypeFilter(json.filters.types || []);
                     availableAccounts = json.filters.accounts || [];
                     updateAccountCardDisplay();
+                } else if (json.filters && json.incremental) {
+                    // Add accounts that first appear in an incremental refresh
+                    const merged = new Set([...availableAccounts, ...(json.filters.accounts || [])]);
+                    if (merged.size !== availableAccounts.length) {
+                        availableAccounts = [...merged].sort();
+                        updateAccountCardDisplay();
+                    }
                 }
 
                 updateStats();

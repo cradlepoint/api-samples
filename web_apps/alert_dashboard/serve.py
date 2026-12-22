@@ -87,17 +87,20 @@ def check_env():
 
 
 def get_api_keys_from_env() -> dict:
-    """Build SDK-compatible API keys dict from environment variables."""
-    keys = {
+    """Build SDK-compatible v2 API keys dict from environment variables.
+
+    NCM_API_TOKEN is deliberately not included. This app only calls v2
+    endpoints and uses client.base_url / client.session directly. With a
+    token present, NcmClient returns NcmClientv2v3, whose attribute lookup
+    prefers the v3 client, so base_url becomes .../api/v3 and /alerts/
+    returns 404 "no Route matched".
+    """
+    return {
         'X-CP-API-ID': os.environ.get('X_CP_API_ID', ''),
         'X-CP-API-KEY': os.environ.get('X_CP_API_KEY', ''),
         'X-ECM-API-ID': os.environ.get('X_ECM_API_ID', ''),
         'X-ECM-API-KEY': os.environ.get('X_ECM_API_KEY', ''),
     }
-    token = os.environ.get('NCM_API_TOKEN')
-    if token:
-        keys['token'] = token
-    return keys
 
 
 def _build_client():
@@ -114,6 +117,63 @@ def _build_client():
     if not _ssl_verify:
         client.session.verify = False
     return client
+
+
+def _id_from_url(url):
+    """Return the trailing numeric ID from an API resource URL, or ''."""
+    if url and '/' in str(url):
+        rid = str(url).rstrip('/').split('/')[-1]
+        if rid.isdigit():
+            return rid
+    return ''
+
+
+def _enrich_alerts(client, alerts, account_names, default_account):
+    """Add router_name, router_id, account_name and alert_title to each alert.
+
+    Most alerts come back with "account": null, so when the alert doesn't
+    carry an account, it is taken from the alert's router.
+    """
+    router_ids = {_id_from_url(a.get('router')) for a in alerts} - {''}
+
+    # Batch lookup routers by ID with the __in filter (max 100 per chunk)
+    router_names = {}
+    router_accounts = {}
+    id_list = list(router_ids)
+    for i in range(0, len(id_list), 100):
+        chunk = ','.join(id_list[i:i+100])
+        routers = client.get_routers(id__in=chunk, fields='id,name,account')
+        if isinstance(routers, list):
+            for r in routers:
+                rid = str(r.get('id', ''))
+                router_names[rid] = r.get('name', '')
+                router_accounts[rid] = _id_from_url(r.get('account'))
+
+    for a in alerts:
+        rid = _id_from_url(a.get('router'))
+        a['router_id'] = rid
+        a['router_name'] = router_names.get(rid, f'Router {rid}') if rid else ''
+
+        # Account: the alert's own account, else its router's account
+        aid = _id_from_url(a.get('account')) or router_accounts.get(rid, '')
+        if aid:
+            a['account_name'] = account_names.get(aid, f'Account {aid}')
+        else:
+            a['account_name'] = default_account
+
+        # Extract title from info (info can be a dict or JSON string)
+        info = a.get('info', '')
+        title = ''
+        if isinstance(info, dict):
+            title = info.get('title', '')
+        elif isinstance(info, str):
+            try:
+                info_obj = json.loads(info)
+                if isinstance(info_obj, dict):
+                    title = info_obj.get('title', '')
+            except (json.JSONDecodeError, TypeError):
+                pass
+        a['alert_title'] = title
 
 
 def _fetch_alerts(days=30):
@@ -174,61 +234,7 @@ def _fetch_alerts(days=30):
     # since /alerts/ doesn't support order_by=created_at
     alerts.sort(key=lambda a: a.get('created_at', ''), reverse=True)
 
-    # Collect unique router IDs from alert router URLs
-    router_ids = set()
-    for a in alerts:
-        router_url = a.get('router', '')
-        if router_url and '/' in str(router_url):
-            rid = str(router_url).rstrip('/').split('/')[-1]
-            if rid.isdigit():
-                router_ids.add(rid)
-
-    # Batch lookup router names using expand is not needed here —
-    # just fetch routers by ID. Use __in filter (max 100 per chunk).
-    router_names = {}
-    if router_ids:
-        id_list = list(router_ids)
-        for i in range(0, len(id_list), 100):
-            chunk = ','.join(id_list[i:i+100])
-            routers = client.get_routers(id__in=chunk, fields='id,name')
-            if isinstance(routers, list):
-                for r in routers:
-                    router_names[str(r.get('id', ''))] = r.get('name', '')
-
-    # Enrich alerts with router_name, account_name, and title extracted from info
-    for a in alerts:
-        # Resolve router name
-        router_url = a.get('router', '')
-        if router_url and '/' in str(router_url):
-            rid = str(router_url).rstrip('/').split('/')[-1]
-            a['router_name'] = router_names.get(rid, f'Router {rid}')
-            a['router_id'] = rid
-        else:
-            a['router_name'] = ''
-            a['router_id'] = ''
-
-        # Resolve account name from URL
-        account_url = a.get('account', '')
-        if account_url and '/' in str(account_url):
-            aid = str(account_url).rstrip('/').split('/')[-1]
-            a['account_name'] = account_names.get(aid, account_names.get(account_url, f'Account {aid}'))
-        else:
-            # No account URL — assign the primary account name
-            a['account_name'] = account_name
-
-        # Extract title from info (info can be a dict or JSON string)
-        info = a.get('info', '')
-        title = ''
-        if isinstance(info, dict):
-            title = info.get('title', '')
-        elif isinstance(info, str):
-            try:
-                info_obj = json.loads(info)
-                if isinstance(info_obj, dict):
-                    title = info_obj.get('title', '')
-            except (json.JSONDecodeError, TypeError):
-                pass
-        a['alert_title'] = title
+    _enrich_alerts(client, alerts, account_names, account_name)
 
     return {"account_name": account_name, "alerts": alerts, "days": days}
 
@@ -282,55 +288,7 @@ def _fetch_alerts_since(since_ts):
     # Sort newest first
     alerts.sort(key=lambda a: a.get('created_at', ''), reverse=True)
 
-    # Resolve router names for new alerts
-    router_ids = set()
-    for a in alerts:
-        router_url = a.get('router', '')
-        if router_url and '/' in str(router_url):
-            rid = str(router_url).rstrip('/').split('/')[-1]
-            if rid.isdigit():
-                router_ids.add(rid)
-
-    router_names = {}
-    if router_ids:
-        id_list = list(router_ids)
-        for i in range(0, len(id_list), 100):
-            chunk = ','.join(id_list[i:i+100])
-            routers = client.get_routers(id__in=chunk, fields='id,name')
-            if isinstance(routers, list):
-                for r in routers:
-                    router_names[str(r.get('id', ''))] = r.get('name', '')
-
-    for a in alerts:
-        router_url = a.get('router', '')
-        if router_url and '/' in str(router_url):
-            rid = str(router_url).rstrip('/').split('/')[-1]
-            a['router_name'] = router_names.get(rid, f'Router {rid}')
-            a['router_id'] = rid
-        else:
-            a['router_name'] = ''
-            a['router_id'] = ''
-
-        # Resolve account name
-        account_url = a.get('account', '')
-        if account_url and '/' in str(account_url):
-            aid = str(account_url).rstrip('/').split('/')[-1]
-            a['account_name'] = account_names.get(aid, account_name)
-        else:
-            a['account_name'] = account_name
-
-        info = a.get('info', '')
-        title = ''
-        if isinstance(info, dict):
-            title = info.get('title', '')
-        elif isinstance(info, str):
-            try:
-                info_obj = json.loads(info)
-                if isinstance(info_obj, dict):
-                    title = info_obj.get('title', '')
-            except (json.JSONDecodeError, TypeError):
-                pass
-        a['alert_title'] = title
+    _enrich_alerts(client, alerts, account_names, account_name)
 
     return {"account_name": account_name, "alerts": alerts}
 

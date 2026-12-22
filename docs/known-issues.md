@@ -149,6 +149,20 @@ This field still appears in responses but returns inaccurate data since 12/31/20
 ### Environment Variable Loading
 The SDK checks `CP_BASE_URL` for v2 and `CP_BASE_URL_V3` for v3 base URLs.
 
+### `NcmClientv2v3.base_url` and `.session` Resolve to v3 (discovered 2026-12-30)
+`NcmClientv2v3.__getattr__` tries the v3 client first for every name outside a
+hardcoded list of router methods. That includes plain attributes, so with both v2
+keys and `NCM_API_TOKEN` set, `client.base_url` is
+`https://api.cradlepointecm.com/api/v3` and `client.session` is the v3 session
+(Bearer auth, no v2 headers). Code that builds v2 URLs by hand, such as
+`f"{client.base_url}/alerts/"`, then fails with `404 {"message":"no Route matched
+with those values"}`. Setting `client.session.verify = False` also only affects the
+v3 session.
+
+Fix: for v2-only code, leave `token` out of `api_keys` so `NcmClient` returns a plain
+`NcmClientv2`. In mixed code, use `client.v2.base_url` / `client.v2.session`
+explicitly. Found in `web_apps/alert_dashboard`.
+
 ### Module-Level SDK Delegation Hangs with v3-Only Credentials (discovered 2026-04-07)
 Using the SDK's module-level method delegation (`import ncm; ncm.get_routers(...)`)
 auto-initializes a singleton via `get_ncm_instance()`. If only a v3 token is set
@@ -771,6 +785,19 @@ client-side. The endpoint does support `created_at__gt` for time filtering,
 but requires full ISO 8601 format with microseconds and timezone offset
 (e.g. `2026-06-26T15:00:37.703000+00:00`). The alert `type` field for
 custom alerts is `custom_alert` (not `custom`).
+
+### v2 `/alerts/` Usually Returns `"account": null` (discovered 2026-12-30)
+Most alerts do not carry an account. In a 30-day pull of 19,064 alerts from a parent
+account with 406 subaccounts, 18,973 had `"account": null`; all of them had a
+`router` URL. Grouping alerts by their own `account` field collapses nearly
+everything into one bucket and hides most subaccounts.
+
+Fix: take the account from the router. Batch-fetch the routers with
+`get_routers(id__in=<up to 100 ids>, fields='id,name,account')` and use the
+router's `account` when the alert's is null. A few routers (deleted or no longer
+visible) are not returned by `id__in`, so keep a fallback label for those alerts.
+Found in `web_apps/alert_dashboard`, where the account filter showed 4 accounts
+instead of 44.
 
 ### SDK `put_group_configuration()` Raises AttributeError After a Successful PUT (discovered 2026-08-13)
 `NcmClientv2.put_group_configuration()` calls `self.__return_handler(...)` with

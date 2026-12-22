@@ -1,3 +1,5 @@
+<img width="1740" height="832" alt="image" src="https://github.com/user-attachments/assets/6b472f18-8d8f-486b-847e-fe6ec15f9c52" />
+
 # Bulk Config
 
 Push a per-router device config to many routers at once. Build the list of routers in a

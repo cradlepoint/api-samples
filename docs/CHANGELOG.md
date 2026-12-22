@@ -2,6 +2,16 @@
 
 This file tracks updates made to the documentation, especially those made
 automatically by the reflexion system.
+## 2026-12-30 — `/alerts/` Account Is Usually Null
+- `known-issues.md` → Discovered Issues Log: nearly all v2 alerts have
+  `"account": null`, so the account must come from the alert's router. Verified live
+  (18,973 of 19,064 alerts in 30 days) while fixing the account filter in
+  `web_apps/alert_dashboard`.
+## 2026-12-30 — `NcmClientv2v3` Attributes Resolve to v3
+- `known-issues.md` → SDK Gotchas: with both v2 keys and a v3 token, `client.base_url`
+  and `client.session` come from the v3 client, so hand-built v2 URLs return
+  `404 "no Route matched"`. Found when `web_apps/alert_dashboard` broke on
+  `/api/v3/alerts/`; fixed by not passing the token to its v2-only client.
 ## 2026-12-16 — Bulk Push Apps: Retry by Router and a Features Handshake
 - `common-patterns.md` → "Bulk Push Apps: Retry by Router, and a Features Handshake":
   retry by router identifier instead of row number, and have the page check a
