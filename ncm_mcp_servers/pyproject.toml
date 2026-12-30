@@ -12,7 +12,7 @@ dependencies = [
     # NCM SDK from PyPI. Not pinned: always installs the latest. 0.1.1 is the
     # floor because it never sends masked "*" secrets in config writes.
     "ncm>=0.1.1",
-    "requests==2.32.3",
+    "requests==2.33.0",
     "urllib3==2.8.0",
 ]
 
